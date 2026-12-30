@@ -1,5 +1,6 @@
 #include "systemmonitor.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -428,18 +429,26 @@ void SystemMonitorWorker::readGpuData() {
             data.available  = true;
             data.driverName = "nvidia-smi";
             if (f.size() >= 8) {
-                data.tempEdge       = f[0].trimmed().toDouble();
-                data.fanPercent     = f[1].trimmed().toInt();
-                data.powerDraw      = f[2].trimmed().toDouble();
-                data.powerCap       = f[3].trimmed().toDouble();
-                data.shaderClockMHz = f[4].trimmed().toLongLong();
-                data.memClockMHz    = f[5].trimmed().toLongLong();
-                data.vramUsedMB     = f[6].trimmed().toLongLong();
-                data.vramTotalMB    = f[7].trimmed().toLongLong();
+                // unsupported fields come back as "[N/A]", keep those at -1
+                auto num = [&f](int i) {
+                    bool ok = false;
+                    const double v = f[i].trimmed().toDouble(&ok);
+                    return ok ? v : -1.0;
+                };
+                data.tempEdge       = num(0);
+                data.fanPercent     = static_cast<int>(num(1));
+                data.powerDraw      = num(2);
+                data.powerCap       = num(3);
+                data.shaderClockMHz = static_cast<long long>(num(4));
+                data.memClockMHz    = static_cast<long long>(num(5));
+                data.vramUsedMB     = static_cast<long long>(num(6));
+                data.vramTotalMB    = static_cast<long long>(num(7));
             }
         }
     }
 
+    if (data.tempEdge >= 0) pushHistory(m_gpuTempHistory, data.tempEdge);
+    data.tempHistory = m_gpuTempHistory;
     emit gpuDataReady(data);
 }
 
@@ -992,6 +1001,21 @@ SystemMonitor::SystemMonitor(QObject* parent) : QObject(parent) {
 
     connect(&m_thread, &QThread::started,
             m_worker, &SystemMonitorWorker::initialize);
+    // the worker (and its child processes) dies on its own thread
+    connect(&m_thread, &QThread::finished, m_worker, &QObject::deleteLater);
+    connect(qApp, &QCoreApplication::aboutToQuit, this, &SystemMonitor::shutdown);
+
+    // remember the latest samples for replay()
+    connect(this, &SystemMonitor::cpuDataUpdated, this, [this](const CpuData& d){ m_lastCpu = d; });
+    connect(this, &SystemMonitor::memoryDataUpdated, this, [this](const MemoryData& d){ m_lastMemory = d; });
+    connect(this, &SystemMonitor::gpuDataUpdated, this, [this](const GpuData& d){ m_lastGpu = d; });
+    connect(this, &SystemMonitor::diskDataUpdated, this,
+            [this](const QVector<DiskPartitionData>& p, const QVector<DiskDeviceData>& d){ m_lastDisk = {{p, d}}; });
+    connect(this, &SystemMonitor::networkDataUpdated, this,
+            [this](const QVector<NetworkInterfaceData>& d){ m_lastNetwork = d; });
+    connect(this, &SystemMonitor::processDataUpdated, this,
+            [this](const QVector<ProcessData>& d){ m_lastProcesses = d; });
+    connect(this, &SystemMonitor::systemInfoUpdated, this, [this](const SystemInfo& d){ m_lastInfo = d; });
     connect(this, &SystemMonitor::triggerPoll,
             m_worker, &SystemMonitorWorker::poll,
             Qt::QueuedConnection);
@@ -1014,10 +1038,24 @@ SystemMonitor::SystemMonitor(QObject* parent) : QObject(parent) {
 }
 
 SystemMonitor::~SystemMonitor() {
+    shutdown();
+    delete m_worker.data(); // only still alive if the thread never ran
+}
+
+void SystemMonitor::shutdown() {
     stop();
     m_thread.quit();
     m_thread.wait();
-    delete m_worker;
+}
+
+void SystemMonitor::replay() {
+    if (m_lastCpu)       emit cpuDataUpdated(*m_lastCpu);
+    if (m_lastMemory)    emit memoryDataUpdated(*m_lastMemory);
+    if (m_lastGpu)       emit gpuDataUpdated(*m_lastGpu);
+    if (m_lastDisk)      emit diskDataUpdated(m_lastDisk->first, m_lastDisk->second);
+    if (m_lastNetwork)   emit networkDataUpdated(*m_lastNetwork);
+    if (m_lastProcesses) emit processDataUpdated(*m_lastProcesses);
+    if (m_lastInfo)      emit systemInfoUpdated(*m_lastInfo);
 }
 
 void SystemMonitor::start(int intervalMs) {

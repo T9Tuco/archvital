@@ -176,10 +176,12 @@ void OverviewSection::onGpuUpdated(GpuData d) {
     if (d.tempEdge >= 0) {
         m_gpuCard->setValue(QString::number(d.tempEdge, 'f', 0), "C");
         m_gpuCard->setAccentColor(usageColor(d.tempEdge / 105.0 * 100));
-        QString sub = d.driverName;
-        if (d.fanPercent >= 0) sub += QString("   fan %1%").arg(d.fanPercent);
-        m_gpuCard->setSubtext(sub);
+    } else {
+        m_gpuCard->setValue("N/A");
     }
+    QString sub = d.driverName;
+    if (d.fanPercent >= 0) sub += QString("   fan %1%").arg(d.fanPercent);
+    m_gpuCard->setSubtext(sub);
 }
 
 void OverviewSection::onDiskUpdated(QVector<DiskPartitionData> parts, QVector<DiskDeviceData>) {

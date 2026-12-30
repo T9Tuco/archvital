@@ -8,6 +8,7 @@
 #include <QDateTime>
 #include <QTimer>
 #include <QApplication>
+#include <QShortcut>
 
 #include "core/systemmonitor.h"
 #include "ui/stylesheet.h"
@@ -30,11 +31,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     Style::loadTheme(m_settings);
     setupUI();
     restoreGeometry();
+    setupShortcuts();
 
     ToastManager::instance().setParentWidget(this);
 
     if (Style::terminal()) {
         m_boot = new BootScreen(this);
+        m_boot->setObjectName("bootScreen");
         m_boot->setGeometry(rect());
         m_boot->raise();
         m_boot->setFocus();
@@ -109,11 +112,41 @@ void MainWindow::onSectionRequested(int id) {
     m_settings.setValue("window/lastSection", id);
 }
 
+// Ctrl+1..9 are the first nine sidebar entries, Ctrl+0 the tenth
+void MainWindow::setupShortcuts() {
+    for (int id = 0; id < AppSections::Count && id < 10; id++) {
+        const auto key = static_cast<Qt::Key>(Qt::Key_0 + (id + 1) % 10);
+        auto* shortcut = new QShortcut(QKeySequence(Qt::CTRL | key), this);
+        connect(shortcut, &QShortcut::activated, this, [this, id]{
+            if (isSectionVisible(id)) onSectionRequested(id);
+        });
+    }
+}
+
+// everything is styled at construction time, so a theme change rebuilds the
+// pages and then puts the user back where they were
 void MainWindow::onThemeChanged() {
+    auto settingsPage = [this] {
+        return static_cast<SettingsSection*>(m_stack->widget(AppSections::Settings));
+    };
+    const int scroll = settingsPage()->scrollPosition();
+    QString focusName;
+    bool keyFocus = false;
+    if (QWidget* f = focusWidget()) {
+        focusName = f->objectName();
+        keyFocus = f->property("keyFocus").toBool();
+    }
+
+    setUpdatesEnabled(false);
+    delete takeCentralWidget();
     applyTheme();
     setupUI();
-    restoreGeometry();
+    applySidebarState();
     onSectionRequested(AppSections::Settings);
+    SystemMonitor::instance().replay(); // no blank pages until the next poll
+    settingsPage()->restoreView(scroll, focusName, keyFocus);
+    setUpdatesEnabled(true);
+    ToastManager::instance().raiseAll();
 }
 
 void MainWindow::onSectionVisibilityChanged(int id, bool visible) {
@@ -132,6 +165,10 @@ void MainWindow::saveGeometry() {
 void MainWindow::restoreGeometry() {
     if (m_settings.contains("window/geometry"))
         QMainWindow::restoreGeometry(m_settings.value("window/geometry").toByteArray());
+    applySidebarState();
+}
+
+void MainWindow::applySidebarState() {
     if (m_settings.contains("sidebar/collapsed"))
         m_sidebar->setCollapsed(m_settings.value("sidebar/collapsed").toBool());
 }
@@ -139,7 +176,7 @@ void MainWindow::restoreGeometry() {
 void MainWindow::applyTheme() {
     Style::loadTheme(m_settings);
     qApp->setFont(Style::appFont());
-    qApp->setStyleSheet(Style::skin(Style::appStyleSheet()));
+    qApp->setStyleSheet(Style::appStyleSheet()); // already skinned
 }
 
 bool MainWindow::isSectionVisible(int id) const {
@@ -197,14 +234,22 @@ void MainWindow::checkTemperatureAlerts(CpuData data) {
 }
 
 void MainWindow::checkDiskAlerts(QVector<DiskPartitionData> parts, QVector<DiskDeviceData>) {
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    // btrfs subvolumes share a device, so judge each device once
+    QHash<QString, DiskPartitionData> devices;
     for (const auto& p : parts) {
-        if (p.usagePercent < 85) continue;
-        const QString key = "disk_" + p.mountPoint;
-        if (now - m_lastAlertTime.value(key, 0) < ALERT_COOLDOWN_MS) continue;
-        ToastManager::instance().warning(
-            QString("Disk %1 at %2% capacity").arg(p.mountPoint)
-                .arg(p.usagePercent, 0, 'f', 1));
-        m_lastAlertTime[key] = now;
+        const auto it = devices.constFind(p.device);
+        if (it == devices.constEnd() || p.usagePercent > it->usagePercent
+            || (p.usagePercent == it->usagePercent && p.mountPoint.size() < it->mountPoint.size()))
+            devices.insert(p.device, p);
+    }
+    for (const auto& p : std::as_const(devices)) {
+        if (p.usagePercent < 85) {
+            m_fullDisks.remove(p.device);
+        } else if (!m_fullDisks.contains(p.device)) {
+            m_fullDisks.insert(p.device);
+            ToastManager::instance().warning(
+                QString("Disk %1 at %2% capacity").arg(p.mountPoint)
+                    .arg(p.usagePercent, 0, 'f', 1));
+        }
     }
 }

@@ -42,19 +42,13 @@ void SparklineWidget::paintEvent(QPaintEvent*) {
     double maxV = m_fixedMax > 0 ? m_fixedMax :
         *std::max_element(m_values.begin(), m_values.end());
     if (maxV <= 0) maxV = 1.0;
-    double minV = 0.0;
-    if (m_fixedMax <= 0) {
-        minV = *std::min_element(m_values.begin(), m_values.end());
-        if (maxV - minV < 0.001) minV = 0.0;
-    }
 
     if (Style::terminal()) {
         // newest sample on the right, one 4px column each
         const int shown = std::min(std::max(1, static_cast<int>(w) / 5), n);
-        const double range = std::max(0.001, maxV - minV);
         p.setRenderHint(QPainter::Antialiasing, false);
         for (int i = 0; i < shown; i++) {
-            const double ratio = std::clamp((m_values[n - 1 - i] - minV) / range, 0.0, 1.0);
+            const double ratio = std::clamp(m_values[n - 1 - i] / maxV, 0.0, 1.0);
             const int colH = std::max(1, static_cast<int>(ratio * h));
             p.fillRect(static_cast<int>(plot.right()) - (i + 1) * 5 + 1,
                        static_cast<int>(plot.bottom()) - colH, 4, colH, m_color);
@@ -74,8 +68,7 @@ void SparklineWidget::paintEvent(QPaintEvent*) {
         return plot.left() + i * w / static_cast<double>(n - 1);
     };
     auto yOf = [&](double v) -> double {
-        const double range = std::max(0.001, maxV - minV);
-        const double ratio = std::clamp((v - minV) / range, 0.0, 1.0);
+        const double ratio = std::clamp(v / maxV, 0.0, 1.0);
         return plot.bottom() - ratio * h;
     };
 

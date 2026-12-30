@@ -5,6 +5,7 @@
 #include <QFontDatabase>
 #include <QSettings>
 #include <QRegularExpression>
+#include <QStringList>
 #include <utility>
 
 namespace Style {
@@ -46,28 +47,6 @@ inline QString heading(const QString& classic, const QString& command = {}) {
     return "$ " + (command.isEmpty() ? classic.toLower() : command);
 }
 
-// rewrites a widget stylesheet for terminal style: square corners, monospace
-// font, void greys instead of the hardcoded classic colours
-inline QString skin(QString css, const QString& cardSelector = "#card") {
-    if (!terminal()) return css;
-
-    static const std::pair<const char*, const char*> colors[] = {
-        {"#00e5ff", "#ffffff"}, {"#ff9800", "#bbbbbb"}, {"#ff1744", "#cc4444"},
-        {"#121212", "#080808"}, {"#131313", "#080808"}, {"#161616", "#080808"},
-        {"#1a1a1a", "#0e0e0e"}, {"#1e1e1e", "#2a2a2a"}, {"#c0c0c0", "#e8e8e8"},
-        {"#e0e0e0", "#e8e8e8"}, {"#9e9e9e", "#888888"}};
-    for (const auto& [from, to] : colors) css.replace(from, to);
-
-    static const QRegularExpression radius(R"(border(-top-left|-top-right)?-radius:\s*\d+px;?)");
-    static const QRegularExpression mono(R"('JetBrains Mono',\s*'Fira Mono'(,\s*'Courier New')?)");
-    css.remove(radius);
-    css.replace(mono, "'JetBrainsMono Nerd Font'");
-
-    // a card border without a selector would also box every label inside it
-    static const QRegularExpression card(R"(^\s*background:[^{]*border:\s*1px solid)");
-    if (card.match(css).hasMatch()) css = cardSelector + "{" + css + "}";
-    return css;
-}
 inline Theme& currentThemeStorage() {
     static Theme theme = defaultTheme();
     return theme;
@@ -169,6 +148,57 @@ inline void saveTheme(QSettings& settings, const Theme& theme) {
     settings.setValue("selected", theme.selected);
     settings.endGroup();
     setTheme(theme);
+}
+
+// rewrites a widget stylesheet for terminal style: square corners, monospace
+// font, void greys instead of the hardcoded classic colours
+inline QString skin(QString css, const QString& cardSelector = "#card") {
+    if (!terminal()) return css;
+
+    // colours the user picked are never rewritten, even when they happen to
+    // match one of the hardcoded classic ones
+    static const char* roles[] = {"bg", "surface", "card", "border", "textPri", "textSec",
+                                  "accent", "warning", "error", "info", "hover", "selected"};
+    const Theme defaults = defaultTheme();
+    QStringList chosen;
+    for (const char* role : roles) {
+        const QString value = themeColor(theme(), role);
+        if (value.compare(themeColor(defaults, role), Qt::CaseInsensitive) != 0)
+            chosen << value.toLower();
+    }
+
+    const std::pair<const char*, QString> colors[] = {
+        {"#00e5ff", accent()}, {"#ff9800", warning()}, {"#ff1744", error()},
+        {"#121212", "#080808"}, {"#131313", "#080808"}, {"#161616", "#080808"},
+        {"#1a1a1a", "#0e0e0e"}, {"#1e1e1e", "#2a2a2a"}, {"#c0c0c0", "#e8e8e8"},
+        {"#e0e0e0", "#e8e8e8"}, {"#9e9e9e", "#888888"}};
+
+    // one pass, so a replacement is never replaced again
+    static const QRegularExpression hex(R"(#[0-9a-fA-F]{6}\b)");
+    QString out;
+    qsizetype last = 0;
+    for (auto it = hex.globalMatch(css); it.hasNext();) {
+        const auto m = it.next();
+        const QString found = m.captured();
+        if (chosen.contains(found.toLower())) continue;
+        for (const auto& [from, to] : colors) {
+            if (found != QLatin1String(from)) continue;
+            out += css.mid(last, m.capturedStart() - last) + to;
+            last = m.capturedEnd();
+            break;
+        }
+    }
+    css = out + css.mid(last);
+
+    static const QRegularExpression radius(R"(border(-top-left|-top-right)?-radius:\s*\d+px;?)");
+    static const QRegularExpression mono(R"('JetBrains Mono',\s*'Fira Mono'(,\s*'Courier New')?)");
+    css.remove(radius);
+    css.replace(mono, "'JetBrainsMono Nerd Font'");
+
+    // a card border without a selector would also box every label inside it
+    static const QRegularExpression card(R"(^\s*background:[^{]*border:\s*1px solid)");
+    if (card.match(css).hasMatch()) css = cardSelector + "{" + css + "}";
+    return css;
 }
 
 inline QFont appFont() {

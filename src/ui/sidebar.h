@@ -8,6 +8,7 @@
 
 class QNetworkAccessManager;
 class QNetworkReply;
+class QLabel;
 
 namespace AppSections {
 enum Id {
@@ -44,6 +45,26 @@ inline constexpr std::array<Meta, Count> kSections{{
 }};
 }
 
+// asks github for a newer release once per run, so rebuilding the sidebar
+// (theme change) neither repeats the request nor loses the answer
+class UpdateChecker : public QObject {
+    Q_OBJECT
+public:
+    static UpdateChecker& instance();
+    QString latestVersion() const { return m_latest; } // empty: nothing newer
+
+signals:
+    void updateFound();
+
+private:
+    explicit UpdateChecker(QObject* parent);
+    void check();
+    void onFinished(QNetworkReply* reply);
+
+    QNetworkAccessManager* m_nam{nullptr};
+    QString m_latest;
+};
+
 class SidebarButton : public QPushButton {
     Q_OBJECT
 public:
@@ -56,6 +77,7 @@ protected:
     void paintEvent(QPaintEvent*) override;
     void enterEvent(QEnterEvent*) override;
     void leaveEvent(QEvent*) override;
+    void focusInEvent(QFocusEvent*) override;
 
 private:
     QString m_abbr;
@@ -83,20 +105,15 @@ signals:
     void sectionRequested(int id);
     void collapseToggled(bool collapsed);
 
-private slots:
-    void onUpdateCheckFinished(QNetworkReply* reply);
-
 private:
-    void checkForUpdates();
+    void showUpdate();
     void showUpdateDialog();
 
     QVector<SidebarButton*> m_buttons;
     QPushButton*            m_collapseBtn{nullptr};
     QPushButton*            m_verBtn{nullptr};
-    QNetworkAccessManager*  m_nam{nullptr};
+    QLabel*                 m_brand{nullptr};
     bool                    m_collapsed{false};
-    bool                    m_updateAvailable{false};
-    QString                 m_latestVersion;
 
     static constexpr int EXPANDED_W  = 152;
     static constexpr int COLLAPSED_W = 46;

@@ -6,6 +6,7 @@
 #include <QStackedWidget>
 #include <QSettings>
 #include <QHash>
+#include <QSet>
 #include "core/datastructs.h"
 #include "ui/sidebar.h"
 #include "ui/toastmanager.h"
@@ -37,6 +38,8 @@ private:
     void saveGeometry();
     void restoreGeometry();
     void applyTheme();
+    void applySidebarState();
+    void setupShortcuts();
     void applySectionVisibility();
     bool isSectionVisible(int id) const;
     int firstVisibleSection() const;
@@ -45,6 +48,9 @@ private:
     QStackedWidget* m_stack{nullptr};
     QSettings       m_settings{"archvital", "archvital"};
     int             m_currentSection{0};
+
+    // devices already reported as full, cleared once they drop below the limit
+    QSet<QString> m_fullDisks;
 
     // Alert throttling: avoid spamming toasts
     QHash<QString, qint64> m_lastAlertTime;

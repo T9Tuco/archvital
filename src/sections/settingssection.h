@@ -8,10 +8,16 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
+class QScrollArea;
+
 class SettingsSection : public QWidget {
     Q_OBJECT
 public:
     explicit SettingsSection(QSettings* settings, QWidget* parent = nullptr);
+
+    int scrollPosition() const;
+    // puts a rebuilt page back where the old one was
+    void restoreView(int scrollPosition, const QString& focusName, bool keyFocus);
 
 signals:
     void themeChanged();
@@ -32,6 +38,7 @@ private:
     void updateSwatchStyles();
 
     QSettings* m_settings{nullptr};
+    QScrollArea* m_scroll{nullptr};
     QHash<QString, QList<QAbstractButton*>> m_roleButtons;
     QHash<int, QCheckBox*> m_visibilityChecks;
 };

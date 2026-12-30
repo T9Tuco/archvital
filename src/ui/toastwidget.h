@@ -16,6 +16,7 @@ public:
     float opacity() const { return m_opacity; }
     void  setOpacity(float v);
     void  slideIn(const QPoint& finalPos);
+    void  moveToSlot(const QPoint& pos);
 
 signals:
     void dismissed();

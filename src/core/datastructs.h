@@ -56,6 +56,7 @@ struct GpuData {
     double voltage{-1.0};
     long long vramUsedMB{-1};
     long long vramTotalMB{-1};
+    QVector<double> tempHistory;
 };
 
 struct DiskPartitionData {

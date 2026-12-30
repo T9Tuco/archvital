@@ -83,8 +83,9 @@ GpuSection::GpuSection(QWidget* parent) : QWidget(parent) {
     // Driver/name row
     auto* topRow = new QHBoxLayout();
     m_driverLabel = new QLabel("—", m_dataWidget);
-    m_driverLabel->setStyleSheet(Style::skin(
-        "color:#00e5ff;font-size:15px;font-weight:600;background:transparent;"));
+    m_driverLabel->setStyleSheet(Style::skin(QString(
+        "color:%1;font-size:15px;font-weight:600;background:transparent;")
+        .arg(Style::accent())));
     topRow->addWidget(m_driverLabel);
     topRow->addStretch();
     dl->addLayout(topRow);
@@ -146,9 +147,10 @@ GpuSection::GpuSection(QWidget* parent) : QWidget(parent) {
     m_powerBar->setFixedHeight(6);
     m_powerBar->setRange(0, 1000);
     m_powerBar->setTextVisible(false);
-    m_powerBar->setStyleSheet(Style::skin(
+    m_powerBar->setStyleSheet(Style::skin(QString(
         "QProgressBar{background:#222;border:none;border-radius:3px;}"
-        "QProgressBar::chunk{background:#ff9800;border-radius:3px;}"));
+        "QProgressBar::chunk{background:%1;border-radius:3px;}")
+        .arg(Style::warning())));
     dl->addWidget(m_powerBar);
 
     // Clocks + voltage section
@@ -184,9 +186,10 @@ GpuSection::GpuSection(QWidget* parent) : QWidget(parent) {
     m_vramBar->setFixedHeight(6);
     m_vramBar->setRange(0, 1000);
     m_vramBar->setTextVisible(false);
-    m_vramBar->setStyleSheet(Style::skin(
+    m_vramBar->setStyleSheet(Style::skin(QString(
         "QProgressBar{background:#222;border:none;border-radius:3px;}"
-        "QProgressBar::chunk{background:#00e5ff;border-radius:3px;}"));
+        "QProgressBar::chunk{background:%1;border-radius:3px;}")
+        .arg(Style::accent())));
     dl->addWidget(m_vramBar);
 
     vbox->addWidget(m_dataWidget);
@@ -198,8 +201,6 @@ GpuSection::GpuSection(QWidget* parent) : QWidget(parent) {
 }
 
 void GpuSection::onGpuUpdated(GpuData d) {
-    static QVector<double> tempHistory;
-
     if (!d.available) {
         m_dataWidget->hide();
         m_noGpuMsg->show();
@@ -219,24 +220,23 @@ void GpuSection::onGpuUpdated(GpuData d) {
     m_tempMemLabel->setText(fmtTemp(d.tempMemory));
 
     if (d.tempEdge >= 0) {
-        tempHistory.append(d.tempEdge);
-        if (tempHistory.size() > 60) tempHistory.removeFirst();
-        m_tempGraph->setValues(tempHistory);
+        m_tempGraph->setValues(d.tempHistory);
         QColor tc = d.tempEdge >= 95 ? Style::errorColor() :
                     d.tempEdge >= 80 ? Style::warningColor() :
                                        Style::accentColor();
         m_tempGraph->setColor(tc);
     }
 
-    if (d.fanRpm >= 0) {
-        m_fanRpmLabel->setText(QString::number(d.fanRpm) + " RPM");
+    m_fanRpmLabel->setText(d.fanRpm >= 0 ? QString::number(d.fanRpm) + " RPM" : "N/A");
+
+    // duty stands on its own: nvidia reports it without any RPM reading
+    if (d.fanPercent >= 0) {
         const QString fanColor =
             d.fanPercent >= 90 ? Style::error() :
             d.fanPercent >= 70 ? Style::warning() : Style::accent();
         m_fanPctLabel->setText(QString("<span style='color:%1'>%2%</span>")
             .arg(fanColor).arg(d.fanPercent));
     } else {
-        m_fanRpmLabel->setText("N/A");
         m_fanPctLabel->setText("N/A");
     }
 

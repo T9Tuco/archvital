@@ -6,6 +6,8 @@
 #include <QMutex>
 #include <QHash>
 #include <QProcess>
+#include <QPointer>
+#include <optional>
 #include "datastructs.h"
 
 class SystemMonitorWorker : public QObject {
@@ -78,6 +80,7 @@ private:
     // short histories that feed the little graphs
     QVector<double> m_cpuHistory;
     QVector<double> m_memHistory;
+    QVector<double> m_gpuTempHistory;
     QHash<QString, QVector<double>> m_netDownHistory;
     QHash<QString, QVector<double>> m_netUpHistory;
 
@@ -155,6 +158,10 @@ public:
 
     void start(int intervalMs = 2000);
     void stop();
+    // stop polling and join the worker thread, runs on aboutToQuit
+    void shutdown();
+    // re-emit the last sample of everything, for freshly built widgets
+    void replay();
     int interval() const { return m_intervalMs; }
 
 signals:
@@ -173,7 +180,14 @@ private:
     ~SystemMonitor() override;
 
     QThread m_thread;
-    SystemMonitorWorker* m_worker{nullptr};
+    QPointer<SystemMonitorWorker> m_worker;
+    std::optional<CpuData> m_lastCpu;
+    std::optional<MemoryData> m_lastMemory;
+    std::optional<GpuData> m_lastGpu;
+    std::optional<std::pair<QVector<DiskPartitionData>, QVector<DiskDeviceData>>> m_lastDisk;
+    std::optional<QVector<NetworkInterfaceData>> m_lastNetwork;
+    std::optional<QVector<ProcessData>> m_lastProcesses;
+    std::optional<SystemInfo> m_lastInfo;
     QTimer* m_timer{nullptr};
     int m_intervalMs{2000};
 };

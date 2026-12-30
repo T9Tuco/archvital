@@ -6,10 +6,8 @@
 #include <QPainterPath>
 
 ToastWidget::ToastWidget(const QString& message, ToastType type, QWidget* parent)
-    : QWidget(parent, Qt::FramelessWindowHint | Qt::Tool | Qt::WindowStaysOnTopHint)
+    : QWidget(parent)
 {
-    setAttribute(Qt::WA_TranslucentBackground);
-    setAttribute(Qt::WA_ShowWithoutActivating);
     setFixedHeight(52);
     setMinimumWidth(260);
     setMaximumWidth(460);
@@ -78,6 +76,11 @@ void ToastWidget::slideIn(const QPoint& finalPos) {
     m_slideAnim->setEndValue(finalPos);
     m_slideAnim->start();
     m_dismissTimer->start();
+}
+
+void ToastWidget::moveToSlot(const QPoint& pos) {
+    m_slideAnim->stop();
+    move(pos);
 }
 
 void ToastWidget::paintEvent(QPaintEvent*) {

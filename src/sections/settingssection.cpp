@@ -6,6 +6,8 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include "ui/sidebar.h"
@@ -59,6 +61,7 @@ SettingsSection::SettingsSection(QSettings* settings, QWidget* parent)
     auto* scroll = new QScrollArea(this);
     scroll->setWidgetResizable(true);
     outer->addWidget(scroll);
+    m_scroll = scroll;
 
     auto* inner = new QWidget();
     scroll->setWidget(inner);
@@ -70,6 +73,20 @@ SettingsSection::SettingsSection(QSettings* settings, QWidget* parent)
     buildAppearanceCard(root);
     buildVisibilityCard(root);
     root->addStretch();
+}
+
+int SettingsSection::scrollPosition() const {
+    return m_scroll->verticalScrollBar()->value();
+}
+
+void SettingsSection::restoreView(int scrollPosition, const QString& focusName, bool keyFocus) {
+    // the scroll range only exists once the layout has run
+    QTimer::singleShot(0, this, [this, scrollPosition, focusName, keyFocus] {
+        if (!focusName.isEmpty())
+            if (auto* w = findChild<QWidget*>(focusName))
+                w->setFocus(keyFocus ? Qt::TabFocusReason : Qt::OtherFocusReason);
+        m_scroll->verticalScrollBar()->setValue(scrollPosition);
+    });
 }
 
 void SettingsSection::buildAppearanceCard(QVBoxLayout* root) {
@@ -109,6 +126,7 @@ void SettingsSection::buildAppearanceCard(QVBoxLayout* root) {
     terminalLabel->setStyleSheet(QString("color:%1;font-size:13px;background:transparent;")
         .arg(Style::textPri()));
     auto* terminalSwitch = new ToggleSwitch(card);
+    terminalSwitch->setObjectName("terminalSwitch");
     terminalSwitch->setChecked(Style::terminal());
     connect(terminalSwitch, &QAbstractButton::toggled, this, [this](bool on) {
         m_settings->setValue("ui/terminal", on);
@@ -129,6 +147,7 @@ void SettingsSection::buildAppearanceCard(QVBoxLayout* root) {
     addRolePicker(layout, {"selected", "Selected State", "active pills and selected table rows"}, palette);
 
     auto* resetBtn = new QPushButton("Reset Theme", card);
+    resetBtn->setObjectName("resetTheme");
     connect(resetBtn, &QPushButton::clicked, this, [this] {
         const auto defaults = Style::defaultTheme();
         Style::saveTheme(*m_settings, defaults);
@@ -210,6 +229,7 @@ void SettingsSection::addRolePicker(QVBoxLayout* root, const RoleMeta& role,
     const QString current = Style::themeColor(Style::theme(), role.key);
     for (const QString& color : palette) {
         auto* btn = new QPushButton(wrap);
+        btn->setObjectName("swatch-" + role.key + color);
         btn->setCheckable(true);
         btn->setFixedSize(26, 26);
         btn->setCursor(Qt::PointingHandCursor);

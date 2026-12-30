@@ -12,8 +12,62 @@
 #include <QJsonObject>
 #include <QTimer>
 #include <QDialog>
+#include <QApplication>
+#include <QFocusEvent>
 #include <QUrl>
+#include <QPointer>
 #include "ui/stylesheet.h"
+
+UpdateChecker& UpdateChecker::instance() {
+    static QPointer<UpdateChecker> inst;
+    if (!inst) inst = new UpdateChecker(qApp);
+    return *inst;
+}
+
+UpdateChecker::UpdateChecker(QObject* parent) : QObject(parent) {
+    QTimer::singleShot(3000, this, &UpdateChecker::check);
+}
+
+void UpdateChecker::check() {
+    m_nam = new QNetworkAccessManager(this);
+    connect(m_nam, &QNetworkAccessManager::finished,
+            this, &UpdateChecker::onFinished);
+
+    QNetworkRequest req(QUrl("https://api.github.com/repos/T9Tuco/archvital/releases/latest"));
+    req.setHeader(QNetworkRequest::UserAgentHeader, "archvital/" APP_VERSION);
+    m_nam->get(req);
+}
+
+void UpdateChecker::onFinished(QNetworkReply* reply) {
+    reply->deleteLater();
+    if (reply->error() != QNetworkReply::NoError) return;
+
+    const QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
+    if (doc.isNull()) return;
+
+    QString latest = doc.object()["tag_name"].toString();
+    if (latest.startsWith('v')) latest.remove(0, 1);
+    if (latest.isEmpty()) return;
+
+    auto toNums = [](const QString& v) -> QVector<int> {
+        QVector<int> n;
+        for (const QString& p : v.split('.')) n.append(p.toInt());
+        while (n.size() < 3) n.append(0);
+        return n;
+    };
+
+    const auto cur = toNums(QString(APP_VERSION));
+    const auto lat = toNums(latest);
+
+    const bool newer = lat[0] > cur[0]
+        || (lat[0] == cur[0] && lat[1] > cur[1])
+        || (lat[0] == cur[0] && lat[1] == cur[1] && lat[2] > cur[2]);
+
+    if (!newer) return;
+
+    m_latest = latest;
+    emit updateFound();
+}
 
 // one sidebar button, custom-painted so it keeps the look we want
 
@@ -26,6 +80,16 @@ SidebarButton::SidebarButton(const QString& abbr, const QString& label,
     setFixedHeight(36);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setToolTip(label);
+    // a mouse click should not leave a focus ring behind
+    setFocusPolicy(Qt::TabFocus);
+}
+
+void SidebarButton::focusInEvent(QFocusEvent* e) {
+    const auto r = e->reason();
+    if (r != Qt::ActiveWindowFocusReason && r != Qt::PopupFocusReason)
+        setProperty("keyFocus", r == Qt::TabFocusReason || r == Qt::BacktabFocusReason
+                                    || r == Qt::ShortcutFocusReason);
+    QPushButton::focusInEvent(e);
 }
 
 void SidebarButton::setActive(bool active)    { m_active = active;    update(); }
@@ -36,12 +100,19 @@ void SidebarButton::leaveEvent(QEvent*)       { m_hovered = false;    update(); 
 void SidebarButton::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
+    const bool keyFocus = hasFocus() && property("keyFocus").toBool();
 
     // terminal style: prompt entries, the active one inverted like a dwm tag
     if (Style::terminal()) {
         const QRect row = rect().adjusted(6, 2, -6, -2);
         if (m_active)       p.fillRect(row, Style::accentColor());
         else if (m_hovered) p.fillRect(row, Style::hoverColor());
+        if (keyFocus) {
+            // inside the inverted row, so it stays visible on the active entry
+            p.setRenderHint(QPainter::Antialiasing, false);
+            p.setPen(QPen(m_active ? Style::bgColor() : Style::accentColor(), 1));
+            p.drawRect(row.adjusted(2, 2, -3, -3));
+        }
 
         QFont mono = Style::appFont();
         mono.setPixelSize(12);
@@ -68,6 +139,11 @@ void SidebarButton::paintEvent(QPaintEvent*) {
         QColor hover = Style::hoverColor();
         hover.setAlpha(180);
         p.fillRect(bg, hover);
+    }
+    if (keyFocus) {
+        p.setPen(QPen(Style::accentColor(), 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawRect(bg.adjusted(0.5, 0.5, -0.5, -0.5));
     }
 
     // the short label always stays, even when the sidebar squishes down
@@ -111,12 +187,12 @@ Sidebar::Sidebar(QWidget* parent) : QWidget(parent) {
     brandLayout->setContentsMargins(14, 0, 10, 0);
     brandLayout->setSpacing(0);
 
-    auto* brandLabel = new QLabel(Style::terminal() ? "~/archvital" : "archvital", brandWidget);
-    brandLabel->setStyleSheet(Style::skin(
+    m_brand = new QLabel(Style::terminal() ? "~/archvital" : "archvital", brandWidget);
+    m_brand->setStyleSheet(Style::skin(
         QString("color:%1; font-size:13px; font-weight:700; "
                 "letter-spacing:%2; background:transparent;")
             .arg(Style::accent(), Style::terminal() ? "0px" : "1.6px")));
-    brandLayout->addWidget(brandLabel);
+    brandLayout->addWidget(m_brand);
     brandLayout->addStretch();
     root->addWidget(brandWidget);
 
@@ -155,13 +231,14 @@ Sidebar::Sidebar(QWidget* parent) : QWidget(parent) {
     m_verBtn = new QPushButton(QString("v" APP_VERSION), bottomWidget);
     m_verBtn->setFlat(true);
     m_verBtn->setCursor(Qt::ArrowCursor);
+    m_verBtn->setFocusPolicy(Qt::NoFocus); // only clickable once there is an update
     m_verBtn->setStyleSheet(Style::skin(QString(
         "QPushButton{color:%1;font-size:10px;background:transparent;"
         "border:none;padding:0;text-align:left;}"
         "QPushButton:hover{color:%1;}")
         .arg(Style::textSec())));
     connect(m_verBtn, &QPushButton::clicked, this, [this]{
-        if (m_updateAvailable) showUpdateDialog();
+        if (!UpdateChecker::instance().latestVersion().isEmpty()) showUpdateDialog();
     });
     bottomLayout->addWidget(m_verBtn);
     bottomLayout->addStretch();
@@ -170,10 +247,12 @@ Sidebar::Sidebar(QWidget* parent) : QWidget(parent) {
     m_collapseBtn->setFlat(true);
     m_collapseBtn->setCursor(Qt::PointingHandCursor);
     m_collapseBtn->setFixedSize(24, 24);
+    m_collapseBtn->setFocusPolicy(Qt::TabFocus);
     m_collapseBtn->setStyleSheet(Style::skin(QString(
         "QPushButton{color:%1;font-size:12px;font-weight:bold;"
         "background:transparent;border:none;border-radius:5px;}"
-        "QPushButton:hover{color:%2;background:%3;}")
+        "QPushButton:hover{color:%2;background:%3;}"
+        "QPushButton:focus{border:1px solid %2;}")
         .arg(Style::textSec(), Style::accent(), Style::hover())));
     connect(m_collapseBtn, &QPushButton::clicked, this, [this]{
         setCollapsed(!m_collapsed);
@@ -184,7 +263,9 @@ Sidebar::Sidebar(QWidget* parent) : QWidget(parent) {
 
     setActiveSection(0);
 
-    QTimer::singleShot(3000, this, &Sidebar::checkForUpdates);
+    auto& updates = UpdateChecker::instance();
+    connect(&updates, &UpdateChecker::updateFound, this, &Sidebar::showUpdate);
+    showUpdate();
 }
 
 void Sidebar::setActiveSection(int id) {
@@ -202,6 +283,8 @@ void Sidebar::setCollapsed(bool c) {
     setFixedWidth(c ? COLLAPSED_W : EXPANDED_W + (Style::terminal() ? 12 : 0));
     m_collapseBtn->setText(c ? ">" : "<");
     m_verBtn->setVisible(!c);
+    // the full name does not fit the narrow rail
+    m_brand->setText(Style::terminal() ? (c ? "~" : "~/archvital") : (c ? "av" : "archvital"));
     for (auto* btn : m_buttons)
         btn->setCollapsed(c);
 }
@@ -214,53 +297,19 @@ void Sidebar::paintEvent(QPaintEvent*) {
     p.drawLine(width() - 1, 0, width() - 1, height());
 }
 
-void Sidebar::checkForUpdates() {
-    m_nam = new QNetworkAccessManager(this);
-    connect(m_nam, &QNetworkAccessManager::finished,
-            this, &Sidebar::onUpdateCheckFinished);
-
-    QNetworkRequest req(QUrl("https://api.github.com/repos/T9Tuco/archvital/releases/latest"));
-    req.setHeader(QNetworkRequest::UserAgentHeader, "archvital/" APP_VERSION);
-    m_nam->get(req);
-}
-
-void Sidebar::onUpdateCheckFinished(QNetworkReply* reply) {
-    reply->deleteLater();
-    if (reply->error() != QNetworkReply::NoError) return;
-
-    const QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
-    if (doc.isNull()) return;
-
-    QString latest = doc.object()["tag_name"].toString();
-    if (latest.startsWith('v')) latest.remove(0, 1);
+void Sidebar::showUpdate() {
+    const QString latest = UpdateChecker::instance().latestVersion();
     if (latest.isEmpty()) return;
-
-    auto toNums = [](const QString& v) -> QVector<int> {
-        QVector<int> n;
-        for (const QString& p : v.split('.')) n.append(p.toInt());
-        while (n.size() < 3) n.append(0);
-        return n;
-    };
-
-    const auto cur = toNums(QString(APP_VERSION));
-    const auto lat = toNums(latest);
-
-    const bool newer = lat[0] > cur[0]
-        || (lat[0] == cur[0] && lat[1] > cur[1])
-        || (lat[0] == cur[0] && lat[1] == cur[1] && lat[2] > cur[2]);
-
-    if (!newer) return;
-
-    m_updateAvailable = true;
-    m_latestVersion   = latest;
 
     m_verBtn->setText(QString("v" APP_VERSION " ↑"));
     m_verBtn->setCursor(Qt::PointingHandCursor);
+    m_verBtn->setFocusPolicy(Qt::TabFocus);
     m_verBtn->setToolTip(QString("v%1 available — click to update").arg(latest));
     m_verBtn->setStyleSheet(Style::skin(QString(
         "QPushButton{color:%1;font-size:10px;background:transparent;"
         "border:none;padding:0;text-align:left;text-decoration:underline;}"
-        "QPushButton:hover{color:%2;}")
+        "QPushButton:hover{color:%2;}"
+        "QPushButton:focus{border:1px solid %2;}")
         .arg(Style::accent(), Style::accent())));
 }
 
@@ -276,7 +325,7 @@ void Sidebar::showUpdateDialog() {
     layout->setContentsMargins(20, 20, 20, 20);
 
     auto* title = new QLabel(
-        QString("archvital v%1 is available").arg(m_latestVersion), dlg);
+        QString("archvital v%1 is available").arg(UpdateChecker::instance().latestVersion()), dlg);
     title->setStyleSheet(Style::skin("font-size:14px;font-weight:600;color:#e0e0e0;background:transparent;"));
     layout->addWidget(title);
 
