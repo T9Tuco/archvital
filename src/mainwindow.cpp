@@ -20,6 +20,7 @@
 #include "sections/disksection.h"
 #include "sections/networksection.h"
 #include "sections/tasksection.h"
+#include "sections/connectionssection.h"
 #include "sections/diagnosticssection.h"
 #include "sections/settingssection.h"
 
@@ -75,6 +76,7 @@ void MainWindow::setupUI() {
     m_stack->addWidget(new GpuSection(m_stack));
     m_stack->addWidget(new DiskSection(m_stack));
     m_stack->addWidget(new NetworkSection(m_stack));
+    m_stack->addWidget(new ConnectionsSection(m_stack));
     m_stack->addWidget(new TaskSection(m_stack));
     m_stack->addWidget(new DiagnosticsSection(m_stack));
     auto* settingsSection = new SettingsSection(&m_settings, m_stack);

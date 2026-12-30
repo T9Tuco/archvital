@@ -53,7 +53,7 @@ public:
 private slots:
     void onProcessesUpdated(QVector<ProcessData> procs);
     void showContextMenu(const QPoint& pos);
-    void sendSignal(int pid, int sig, const QString& actionName);
+    void sendSignal(int pid, const QByteArray& ticks, int sig, const QString& actionName);
     void rebuildTree();
 
 private:

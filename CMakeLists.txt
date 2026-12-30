@@ -24,6 +24,8 @@ set(SOURCES
     src/sections/disksection.cpp
     src/sections/networksection.cpp
     src/sections/tasksection.cpp
+    src/sections/connectionssection.cpp
+    src/ui/processdialog.cpp
     src/sections/diagnosticssection.cpp
     src/sections/settingssection.cpp
 )

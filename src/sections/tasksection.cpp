@@ -19,6 +19,8 @@
 #include "core/systemmonitor.h"
 #include "ui/stylesheet.h"
 #include "ui/toastmanager.h"
+#include "ui/processdialog.h"
+#include "core/processidentity.h"
 
 // ── ProcessTableModel ─────────────────────────────────────────────────────────
 
@@ -275,6 +277,14 @@ TaskSection::TaskSection(QWidget* parent) : QWidget(parent) {
     connect(m_treeView, &QTreeWidget::customContextMenuRequested,
             this, [this](const QPoint& pos){ showContextMenu(pos); });
 
+    connect(m_tableView, &QTableView::doubleClicked, this, [this](const QModelIndex& idx){
+        const int pid = m_model->processAt(m_proxy->mapToSource(idx).row()).pid;
+        (new ProcessDialog(pid, this))->show();
+    });
+    connect(m_treeView, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem* item){
+        (new ProcessDialog(item->data(0, Qt::UserRole).toInt(), this))->show();
+    });
+
     auto& mon = SystemMonitor::instance();
     connect(&mon, &SystemMonitor::processDataUpdated,
             this, &TaskSection::onProcessesUpdated);
@@ -353,10 +363,15 @@ void TaskSection::showContextMenu(const QPoint& pos) {
     }
     if (pid < 0) return;
 
+    // remember which process was clicked, the PID may be reused while the menu is open
+    const QByteArray ticks = processStartTicks(pid);
+
     QMenu menu(this);
     menu.addAction(QString("PID: %1 — %2").arg(pid).arg(procName))->setEnabled(false);
     menu.addSeparator();
 
+    auto* detailAct = menu.addAction("Details…");
+    connect(detailAct, &QAction::triggered, [this, pid]{ (new ProcessDialog(pid, this))->show(); });
     auto* killAct   = menu.addAction("Kill (SIGKILL)");
     auto* termAct   = menu.addAction("Terminate (SIGTERM)");
     auto* suspAct   = menu.addAction("Suspend (SIGSTOP)");
@@ -365,10 +380,10 @@ void TaskSection::showContextMenu(const QPoint& pos) {
     auto* copyAct   = menu.addAction("Copy PID");
     auto* folderAct = menu.addAction("Open /proc folder");
 
-    connect(killAct,   &QAction::triggered, [this, pid]{ sendSignal(pid, SIGKILL, "Killed");     });
-    connect(termAct,   &QAction::triggered, [this, pid]{ sendSignal(pid, SIGTERM, "Terminated"); });
-    connect(suspAct,   &QAction::triggered, [this, pid]{ sendSignal(pid, SIGSTOP, "Suspended");  });
-    connect(resumeAct, &QAction::triggered, [this, pid]{ sendSignal(pid, SIGCONT, "Resumed");    });
+    connect(killAct,   &QAction::triggered, [this, pid, ticks]{ sendSignal(pid, ticks, SIGKILL, "Killed");     });
+    connect(termAct,   &QAction::triggered, [this, pid, ticks]{ sendSignal(pid, ticks, SIGTERM, "Terminated"); });
+    connect(suspAct,   &QAction::triggered, [this, pid, ticks]{ sendSignal(pid, ticks, SIGSTOP, "Suspended");  });
+    connect(resumeAct, &QAction::triggered, [this, pid, ticks]{ sendSignal(pid, ticks, SIGCONT, "Resumed");    });
     connect(copyAct,   &QAction::triggered, [pid]{
         QGuiApplication::clipboard()->setText(QString::number(pid));
     });
@@ -382,7 +397,7 @@ void TaskSection::showContextMenu(const QPoint& pos) {
     menu.exec(globalPos);
 }
 
-void TaskSection::sendSignal(int pid, int sig, const QString& actionName) {
+void TaskSection::sendSignal(int pid, const QByteArray& ticks, int sig, const QString& actionName) {
     if (sig == SIGKILL || sig == SIGTERM) {
         const auto reply = QMessageBox::question(
             this,
@@ -391,7 +406,7 @@ void TaskSection::sendSignal(int pid, int sig, const QString& actionName) {
             QMessageBox::Yes | QMessageBox::No);
         if (reply != QMessageBox::Yes) return;
     }
-    if (::kill(static_cast<pid_t>(pid), sig) == 0)
+    if (signalProcess(pid, ticks, sig))
         ToastManager::instance().success(actionName + " PID " + QString::number(pid));
     else
         ToastManager::instance().error(

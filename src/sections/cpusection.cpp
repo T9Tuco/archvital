@@ -1,6 +1,9 @@
 #include "cpusection.h"
 
+#include <QSettings>
+
 #include <QScrollArea>
+#include <QPushButton>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QGridLayout>
@@ -121,6 +124,9 @@ CpuSection::CpuSection(QWidget* parent) : QWidget(parent) {
     auto* coreTitle = makeSecLabel("PER CORE", inner);
     coreHdr->addWidget(coreTitle);
     coreHdr->addStretch();
+    auto* graphsBtn = new QPushButton("Graphs", inner);
+    graphsBtn->setCheckable(true);
+    coreHdr->addWidget(graphsBtn);
     vbox->addLayout(coreHdr);
 
     // core list box
@@ -129,7 +135,21 @@ CpuSection::CpuSection(QWidget* parent) : QWidget(parent) {
     m_coresContainer->setStyleSheet(Style::skin(
         "background:#161616;border:1px solid #1e1e1e;border-radius:9px;"));
     vbox->addWidget(m_coresContainer);
+
+    m_tilesContainer = new QWidget(inner);
+    new QGridLayout(m_tilesContainer);
+    m_tilesContainer->layout()->setContentsMargins(0, 0, 0, 0);
+    m_tilesContainer->hide();
+    vbox->addWidget(m_tilesContainer);
     vbox->addStretch();
+
+    const bool graphs = QSettings("archvital", "archvital").value("cpu/coreGraphs", false).toBool();
+    connect(graphsBtn, &QPushButton::toggled, this, [this](bool on) {
+        m_coresContainer->setVisible(!on);
+        m_tilesContainer->setVisible(on);
+        QSettings("archvital", "archvital").setValue("cpu/coreGraphs", on);
+    });
+    graphsBtn->setChecked(graphs);
 
     // one signal is enough, the worker does the heavy lifting
     auto& mon = SystemMonitor::instance();
@@ -173,6 +193,25 @@ void CpuSection::buildCoreRows(int count) {
 
         m_coreRows.append(row);
     }
+    auto* tiles = static_cast<QGridLayout*>(m_tilesContainer->layout());
+    for (int i = 0; i < count; i++) {
+        auto* tile = new QWidget(m_tilesContainer);
+        tile->setObjectName("card");
+        tile->setAttribute(Qt::WA_StyledBackground, true);
+        tile->setStyleSheet(QString("#card{background:%1;border:1px solid %2;}")
+                                .arg(Style::card(), Style::border()));
+        auto* box = new QVBoxLayout(tile);
+        CoreTile t;
+        t.title = makeSecLabel(QString("cpu%1").arg(i), tile);
+        t.graph = new SparklineWidget(tile);
+        t.graph->setFixedMax(100.0);
+        t.graph->setFixedHeight(56);
+        box->addWidget(t.title);
+        box->addWidget(t.graph);
+        tiles->addWidget(tile, i / 4, i % 4);
+        m_tiles.append(t);
+    }
+
     grid->setColumnStretch(1, 1);
     grid->setColumnMinimumWidth(0, 40);
     grid->setColumnMinimumWidth(2, 44);
@@ -215,6 +254,9 @@ void CpuSection::onCpuUpdated(CpuData d) {
     for (int i = 0; i < d.cores.size() && i < m_coreRows.size(); i++) {
         const auto& cd = d.cores[i];
         auto& row = m_coreRows[i];
+        m_tiles[i].graph->setColor(barColor(cd.usagePercent));
+        m_tiles[i].graph->addValue(cd.usagePercent);
+        m_tiles[i].title->setText(QString("cpu%1  %2%").arg(i).arg(cd.usagePercent, 0, 'f', 0));
         row.bar->setValue(cd.usagePercent);
         row.bar->setColor(barColor(cd.usagePercent));
         row.pctLabel->setText(QString::number(cd.usagePercent, 'f', 1) + "%");

@@ -36,4 +36,11 @@ private:
     bool             m_coreRowsBuilt{false};
 
     void buildCoreRows(int count);
+
+    struct CoreTile {
+        QLabel*          title{nullptr};
+        SparklineWidget* graph{nullptr};
+    };
+    QVector<CoreTile> m_tiles;
+    QWidget*          m_tilesContainer{nullptr};
 };
