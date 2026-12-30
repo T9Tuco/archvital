@@ -40,21 +40,21 @@ OverviewSection::OverviewSection(QWidget* parent) : QWidget(parent) {
     // simple top bar, nothing dramatic
     auto* titleBar = new QWidget(this);
     titleBar->setFixedHeight(44);
-    titleBar->setStyleSheet("background: transparent;");
+    titleBar->setStyleSheet(Style::skin("background: transparent;"));
     auto* titleLayout = new QHBoxLayout(titleBar);
     titleLayout->setContentsMargins(24, 0, 24, 0);
 
-    auto* title = new QLabel("Overview", titleBar);
-    title->setStyleSheet(
+    auto* title = new QLabel(Style::heading("Overview"), titleBar);
+    title->setStyleSheet(Style::skin(
         "color: #c0c0c0; font-size: 14px; font-weight: 600; "
-        "letter-spacing: 0.3px; background: transparent;");
+        "letter-spacing: 0.3px; background: transparent;"));
     titleLayout->addWidget(title);
     titleLayout->addStretch();
     outer->addWidget(titleBar);
 
     auto* divider = new QWidget(this);
     divider->setFixedHeight(1);
-    divider->setStyleSheet("background: #1a1a1a;");
+    divider->setStyleSheet(Style::skin("background: #1a1a1a;"));
     outer->addWidget(divider);
 
     // scroll area in case cards start stacking up on smaller windows
@@ -64,7 +64,7 @@ OverviewSection::OverviewSection(QWidget* parent) : QWidget(parent) {
     outer->addWidget(scroll);
 
     auto* inner = new QWidget();
-    inner->setStyleSheet("background: transparent;");
+    inner->setStyleSheet(Style::skin("background: transparent;"));
     scroll->setWidget(inner);
 
     auto* vbox = new QVBoxLayout(inner);
@@ -73,20 +73,21 @@ OverviewSection::OverviewSection(QWidget* parent) : QWidget(parent) {
 
     // top info strip for the machine basics
     auto* infoBar = new QWidget(inner);
-    infoBar->setStyleSheet(
-        "background: #131313; border: 1px solid #1e1e1e; border-radius: 7px;");
+    infoBar->setObjectName("card");
+    infoBar->setStyleSheet(Style::skin(
+        "background: #131313; border: 1px solid #1e1e1e; border-radius: 7px;"));
     auto* infoLayout = new QHBoxLayout(infoBar);
     infoLayout->setContentsMargins(10, 7, 10, 7);
     infoLayout->setSpacing(14);
 
     auto makeInfoPair = [&](const QString& lbl) -> QLabel* {
         auto* f = new QLabel(lbl + ":", infoBar);
-        f->setStyleSheet("color: #444; font-size: 10px; background: transparent;");
+        f->setStyleSheet(Style::skin("color: #444; font-size: 10px; background: transparent;"));
         infoLayout->addWidget(f);
         auto* v = new QLabel("—", infoBar);
-        v->setStyleSheet(
+        v->setStyleSheet(Style::skin(
             "color: #888; font-size: 11px; "
-            "font-family: 'JetBrains Mono','Fira Mono',monospace; background: transparent;");
+            "font-family: 'JetBrains Mono','Fira Mono',monospace; background: transparent;"));
         infoLayout->addWidget(v);
         return v;
     };

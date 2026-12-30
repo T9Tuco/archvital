@@ -29,7 +29,9 @@ static QString fmtTotal(long long b) {
 NetworkInterfaceCard::NetworkInterfaceCard(const QString& name, QWidget* parent)
     : QWidget(parent)
 {
-    setStyleSheet("background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px;");
+    setAttribute(Qt::WA_StyledBackground, Style::terminal());
+    setObjectName("card");
+    setStyleSheet(Style::skin("background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px;"));
 
     auto* vbox = new QVBoxLayout(this);
     vbox->setContentsMargins(14, 12, 14, 12);
@@ -38,39 +40,39 @@ NetworkInterfaceCard::NetworkInterfaceCard(const QString& name, QWidget* parent)
     // Header row
     auto* hdr = new QHBoxLayout();
     m_statusDot = new QLabel("●", this);
-    m_statusDot->setStyleSheet("color:#555;font-size:10px;background:transparent;");
+    m_statusDot->setStyleSheet(Style::skin("color:#555;font-size:10px;background:transparent;"));
     hdr->addWidget(m_statusDot);
 
     m_nameLabel = new QLabel(name, this);
-    m_nameLabel->setStyleSheet(
-        "color:#e0e0e0;font-size:15px;font-weight:600;background:transparent;");
+    m_nameLabel->setStyleSheet(Style::skin(
+        "color:#e0e0e0;font-size:15px;font-weight:600;background:transparent;"));
     hdr->addWidget(m_nameLabel);
     hdr->addStretch();
     m_ipLabel = new QLabel("—", this);
-    m_ipLabel->setStyleSheet(
+    m_ipLabel->setStyleSheet(Style::skin(
         "color:#9e9e9e;font-size:12px;"
-        "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;");
+        "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;"));
     hdr->addWidget(m_ipLabel);
     vbox->addLayout(hdr);
 
     // Speed row
     auto* speeds = new QHBoxLayout();
     auto* dlHdr  = new QLabel("↓ Download", this);
-    dlHdr->setStyleSheet("color:#9e9e9e;font-size:11px;background:transparent;");
+    dlHdr->setStyleSheet(Style::skin("color:#9e9e9e;font-size:11px;background:transparent;"));
     speeds->addWidget(dlHdr);
     m_downLabel = new QLabel("0 B/s", this);
-    m_downLabel->setStyleSheet(QString("color:%1;font-size:15px;font-weight:700;"
+    m_downLabel->setStyleSheet(Style::skin(QString("color:%1;font-size:15px;font-weight:700;"
         "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;")
-        .arg(Style::accent()));
+        .arg(Style::accent())));
     speeds->addWidget(m_downLabel);
     speeds->addStretch();
     auto* ulHdr  = new QLabel("↑ Upload", this);
-    ulHdr->setStyleSheet("color:#9e9e9e;font-size:11px;background:transparent;");
+    ulHdr->setStyleSheet(Style::skin("color:#9e9e9e;font-size:11px;background:transparent;"));
     speeds->addWidget(ulHdr);
     m_upLabel = new QLabel("0 B/s", this);
-    m_upLabel->setStyleSheet(QString("color:%1;font-size:15px;font-weight:700;"
+    m_upLabel->setStyleSheet(Style::skin(QString("color:%1;font-size:15px;font-weight:700;"
         "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;")
-        .arg(Style::info()));
+        .arg(Style::info())));
     speeds->addWidget(m_upLabel);
     vbox->addLayout(speeds);
 
@@ -91,13 +93,13 @@ NetworkInterfaceCard::NetworkInterfaceCard(const QString& name, QWidget* parent)
 
     // Totals
     m_totalLabel = new QLabel("", this);
-    m_totalLabel->setStyleSheet("color:#555;font-size:11px;background:transparent;");
+    m_totalLabel->setStyleSheet(Style::skin("color:#555;font-size:11px;background:transparent;"));
     vbox->addWidget(m_totalLabel);
 }
 
 void NetworkInterfaceCard::update(const NetworkInterfaceData& d) {
-    m_statusDot->setStyleSheet(QString("color:%1;font-size:10px;background:transparent;")
-        .arg(d.isUp ? Style::accent() : QString("#555")));
+    m_statusDot->setStyleSheet(Style::skin(QString("color:%1;font-size:10px;background:transparent;")
+        .arg(d.isUp ? Style::accent() : QString("#555"))));
     m_ipLabel->setText(d.ipAddress.isEmpty() ? "—" : d.ipAddress);
     m_downLabel->setText(fmtSpeed(d.downloadBytesPerSec));
     m_upLabel->setText(fmtSpeed(d.uploadBytesPerSec));
@@ -115,15 +117,15 @@ NetworkSection::NetworkSection(QWidget* parent) : QWidget(parent) {
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
 
-    auto* header = new QLabel("Network", this);
-    header->setStyleSheet(
+    auto* header = new QLabel(Style::heading("Network"), this);
+    header->setStyleSheet(Style::skin(
         "color:#e0e0e0;font-size:18px;font-weight:700;"
-        "padding:20px 24px 8px;background:transparent;");
+        "padding:20px 24px 8px;background:transparent;"));
     outer->addWidget(header);
 
     auto* sep = new QWidget(this);
     sep->setFixedHeight(1);
-    sep->setStyleSheet("background:#2a2a2a;");
+    sep->setStyleSheet(Style::skin("background:#2a2a2a;"));
     outer->addWidget(sep);
 
     auto* scroll = new QScrollArea(this);
@@ -132,7 +134,7 @@ NetworkSection::NetworkSection(QWidget* parent) : QWidget(parent) {
     outer->addWidget(scroll);
 
     auto* inner = new QWidget();
-    inner->setStyleSheet("background:transparent;");
+    inner->setStyleSheet(Style::skin("background:transparent;"));
     scroll->setWidget(inner);
 
     auto* vbox = new QVBoxLayout(inner);
@@ -140,7 +142,7 @@ NetworkSection::NetworkSection(QWidget* parent) : QWidget(parent) {
     vbox->setSpacing(14);
 
     m_cardsContainer = new QWidget(inner);
-    m_cardsContainer->setStyleSheet("background:transparent;");
+    m_cardsContainer->setStyleSheet(Style::skin("background:transparent;"));
     m_cardsLayout = new QVBoxLayout(m_cardsContainer);
     m_cardsLayout->setContentsMargins(0, 0, 0, 0);
     m_cardsLayout->setSpacing(14);

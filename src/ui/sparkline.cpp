@@ -48,6 +48,20 @@ void SparklineWidget::paintEvent(QPaintEvent*) {
         if (maxV - minV < 0.001) minV = 0.0;
     }
 
+    if (Style::terminal()) {
+        // newest sample on the right, one 4px column each
+        const int shown = std::min(std::max(1, static_cast<int>(w) / 5), n);
+        const double range = std::max(0.001, maxV - minV);
+        p.setRenderHint(QPainter::Antialiasing, false);
+        for (int i = 0; i < shown; i++) {
+            const double ratio = std::clamp((m_values[n - 1 - i] - minV) / range, 0.0, 1.0);
+            const int colH = std::max(1, static_cast<int>(ratio * h));
+            p.fillRect(static_cast<int>(plot.right()) - (i + 1) * 5 + 1,
+                       static_cast<int>(plot.bottom()) - colH, 4, colH, m_color);
+        }
+        return;
+    }
+
     QColor gridColor = m_color;
     gridColor.setAlpha(22);
     p.setPen(QPen(gridColor, 1.0));

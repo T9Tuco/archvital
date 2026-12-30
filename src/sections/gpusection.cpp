@@ -12,14 +12,14 @@
 namespace {
 QLabel* fld(const QString& t, QWidget* p) {
     auto* l = new QLabel(t, p);
-    l->setStyleSheet("color:#9e9e9e;font-size:12px;background:transparent;");
+    l->setStyleSheet(Style::skin("color:#9e9e9e;font-size:12px;background:transparent;"));
     return l;
 }
 QLabel* val(const QString& t, QWidget* p) {
     auto* l = new QLabel(t, p);
-    l->setStyleSheet(
+    l->setStyleSheet(Style::skin(
         "color:#e0e0e0;font-size:13px;"
-        "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;");
+        "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;"));
     return l;
 }
 } // namespace
@@ -28,15 +28,15 @@ GpuSection::GpuSection(QWidget* parent) : QWidget(parent) {
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
 
-    auto* header = new QLabel("GPU", this);
-    header->setStyleSheet(
+    auto* header = new QLabel(Style::heading("GPU"), this);
+    header->setStyleSheet(Style::skin(
         "color:#e0e0e0;font-size:18px;font-weight:700;"
-        "padding:20px 24px 8px;background:transparent;");
+        "padding:20px 24px 8px;background:transparent;"));
     outer->addWidget(header);
 
     auto* sep = new QWidget(this);
     sep->setFixedHeight(1);
-    sep->setStyleSheet("background:#2a2a2a;");
+    sep->setStyleSheet(Style::skin("background:#2a2a2a;"));
     outer->addWidget(sep);
 
     auto* scroll = new QScrollArea(this);
@@ -45,7 +45,7 @@ GpuSection::GpuSection(QWidget* parent) : QWidget(parent) {
     outer->addWidget(scroll);
 
     auto* inner = new QWidget();
-    inner->setStyleSheet("background:transparent;");
+    inner->setStyleSheet(Style::skin("background:transparent;"));
     scroll->setWidget(inner);
 
     auto* vbox = new QVBoxLayout(inner);
@@ -65,7 +65,7 @@ GpuSection::GpuSection(QWidget* parent) : QWidget(parent) {
             m_noGpuMsg);
         msg->setAlignment(Qt::AlignCenter);
         msg->setWordWrap(true);
-        msg->setStyleSheet("color:#555;font-size:14px;background:transparent;");
+        msg->setStyleSheet(Style::skin("color:#555;font-size:14px;background:transparent;"));
         nl->addWidget(msg);
     }
     vbox->addWidget(m_noGpuMsg);
@@ -73,8 +73,9 @@ GpuSection::GpuSection(QWidget* parent) : QWidget(parent) {
 
     // Main GPU data card
     m_dataWidget = new QWidget(inner);
-    m_dataWidget->setStyleSheet(
-        "background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px;");
+    m_dataWidget->setObjectName("card");
+    m_dataWidget->setStyleSheet(Style::skin(
+        "background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px;"));
     auto* dl = new QVBoxLayout(m_dataWidget);
     dl->setContentsMargins(16, 14, 16, 14);
     dl->setSpacing(14);
@@ -82,15 +83,15 @@ GpuSection::GpuSection(QWidget* parent) : QWidget(parent) {
     // Driver/name row
     auto* topRow = new QHBoxLayout();
     m_driverLabel = new QLabel("—", m_dataWidget);
-    m_driverLabel->setStyleSheet(
-        "color:#00e5ff;font-size:15px;font-weight:600;background:transparent;");
+    m_driverLabel->setStyleSheet(Style::skin(
+        "color:#00e5ff;font-size:15px;font-weight:600;background:transparent;"));
     topRow->addWidget(m_driverLabel);
     topRow->addStretch();
     dl->addLayout(topRow);
 
     // Separator
     auto* s1 = new QWidget(m_dataWidget);
-    s1->setFixedHeight(1); s1->setStyleSheet("background:#2a2a2a;");
+    s1->setFixedHeight(1); s1->setStyleSheet(Style::skin("background:#2a2a2a;"));
     dl->addWidget(s1);
 
     // Temperature section
@@ -116,7 +117,7 @@ GpuSection::GpuSection(QWidget* parent) : QWidget(parent) {
 
     // Fan section
     auto* s2 = new QWidget(m_dataWidget);
-    s2->setFixedHeight(1); s2->setStyleSheet("background:#2a2a2a;");
+    s2->setFixedHeight(1); s2->setStyleSheet(Style::skin("background:#2a2a2a;"));
     dl->addWidget(s2);
 
     auto* fanHdr = fld("FAN", m_dataWidget);
@@ -133,7 +134,7 @@ GpuSection::GpuSection(QWidget* parent) : QWidget(parent) {
 
     // Power section
     auto* s3 = new QWidget(m_dataWidget);
-    s3->setFixedHeight(1); s3->setStyleSheet("background:#2a2a2a;");
+    s3->setFixedHeight(1); s3->setStyleSheet(Style::skin("background:#2a2a2a;"));
     dl->addWidget(s3);
 
     auto* pwrHdr = fld("POWER", m_dataWidget);
@@ -145,14 +146,14 @@ GpuSection::GpuSection(QWidget* parent) : QWidget(parent) {
     m_powerBar->setFixedHeight(6);
     m_powerBar->setRange(0, 1000);
     m_powerBar->setTextVisible(false);
-    m_powerBar->setStyleSheet(
+    m_powerBar->setStyleSheet(Style::skin(
         "QProgressBar{background:#222;border:none;border-radius:3px;}"
-        "QProgressBar::chunk{background:#ff9800;border-radius:3px;}");
+        "QProgressBar::chunk{background:#ff9800;border-radius:3px;}"));
     dl->addWidget(m_powerBar);
 
     // Clocks + voltage section
     auto* s4 = new QWidget(m_dataWidget);
-    s4->setFixedHeight(1); s4->setStyleSheet("background:#2a2a2a;");
+    s4->setFixedHeight(1); s4->setStyleSheet(Style::skin("background:#2a2a2a;"));
     dl->addWidget(s4);
 
     auto* clkHdr = fld("CLOCKS & VOLTAGE", m_dataWidget);
@@ -171,7 +172,7 @@ GpuSection::GpuSection(QWidget* parent) : QWidget(parent) {
 
     // VRAM section
     auto* s5 = new QWidget(m_dataWidget);
-    s5->setFixedHeight(1); s5->setStyleSheet("background:#2a2a2a;");
+    s5->setFixedHeight(1); s5->setStyleSheet(Style::skin("background:#2a2a2a;"));
     dl->addWidget(s5);
 
     auto* vramHdr = fld("VRAM", m_dataWidget);
@@ -183,9 +184,9 @@ GpuSection::GpuSection(QWidget* parent) : QWidget(parent) {
     m_vramBar->setFixedHeight(6);
     m_vramBar->setRange(0, 1000);
     m_vramBar->setTextVisible(false);
-    m_vramBar->setStyleSheet(
+    m_vramBar->setStyleSheet(Style::skin(
         "QProgressBar{background:#222;border:none;border-radius:3px;}"
-        "QProgressBar::chunk{background:#00e5ff;border-radius:3px;}");
+        "QProgressBar::chunk{background:#00e5ff;border-radius:3px;}"));
     dl->addWidget(m_vramBar);
 
     vbox->addWidget(m_dataWidget);

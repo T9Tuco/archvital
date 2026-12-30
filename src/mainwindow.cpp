@@ -11,6 +11,7 @@
 
 #include "core/systemmonitor.h"
 #include "ui/stylesheet.h"
+#include "ui/bootscreen.h"
 
 #include "sections/overviewsection.h"
 #include "sections/cpusection.h"
@@ -31,6 +32,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     ToastManager::instance().setParentWidget(this);
 
+    if (Style::terminal()) {
+        m_boot = new BootScreen(this);
+        m_boot->setGeometry(rect());
+        m_boot->raise();
+        m_boot->setFocus();
+    }
+
     auto& mon = SystemMonitor::instance();
     connect(&mon, &SystemMonitor::cpuDataUpdated,
             this, &MainWindow::checkTemperatureAlerts);
@@ -46,7 +54,7 @@ MainWindow::~MainWindow() {
 
 void MainWindow::setupUI() {
     auto* central = new QWidget(this);
-    central->setStyleSheet(QString("background: %1;").arg(Style::bg()));
+    central->setStyleSheet(Style::skin(QString("background: %1;").arg(Style::bg())));
     setCentralWidget(central);
 
     auto* hbox = new QHBoxLayout(central);
@@ -57,7 +65,7 @@ void MainWindow::setupUI() {
     hbox->addWidget(m_sidebar);
 
     m_stack = new QStackedWidget(central);
-    m_stack->setStyleSheet("background: transparent;");
+    m_stack->setStyleSheet(Style::skin("background: transparent;"));
     hbox->addWidget(m_stack, 1);
 
     // keep this order in sync with the sidebar, otherwise navigation gets weird
@@ -79,7 +87,7 @@ void MainWindow::setupUI() {
                 m_settings.setValue("sidebar/collapsed", collapsed);
             });
     connect(settingsSection, &SettingsSection::themeChanged,
-            this, &MainWindow::onThemeChanged);
+            this, &MainWindow::onThemeChanged, Qt::QueuedConnection);
     connect(settingsSection, &SettingsSection::sectionVisibilityChanged,
             this, &MainWindow::onSectionVisibilityChanged);
 
@@ -128,7 +136,8 @@ void MainWindow::restoreGeometry() {
 
 void MainWindow::applyTheme() {
     Style::loadTheme(m_settings);
-    qApp->setStyleSheet(Style::appStyleSheet());
+    qApp->setFont(Style::appFont());
+    qApp->setStyleSheet(Style::skin(Style::appStyleSheet()));
 }
 
 bool MainWindow::isSectionVisible(int id) const {
@@ -158,6 +167,7 @@ void MainWindow::closeEvent(QCloseEvent* e) {
 
 void MainWindow::resizeEvent(QResizeEvent* e) {
     QMainWindow::resizeEvent(e);
+    if (m_boot) m_boot->setGeometry(rect());
     saveGeometry();
 }
 

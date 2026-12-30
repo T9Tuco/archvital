@@ -18,14 +18,14 @@ static QColor barColor(double pct) {
 
 static QLabel* makeSecLabel(const QString& t, QWidget* p) {
     auto* l = new QLabel(t, p);
-    l->setStyleSheet("color:#444;font-size:11px;background:transparent;");
+    l->setStyleSheet(Style::skin("color:#444;font-size:11px;background:transparent;"));
     return l;
 }
 static QLabel* makeValLabel(const QString& t, QWidget* p) {
     auto* l = new QLabel(t, p);
-    l->setStyleSheet(
+    l->setStyleSheet(Style::skin(
         "color:#aaa;font-size:12px;"
-        "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;");
+        "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;"));
     return l;
 }
 
@@ -41,20 +41,20 @@ CpuSection::CpuSection(QWidget* parent) : QWidget(parent) {
     titleBar->setFixedHeight(52);
     auto* tl = new QHBoxLayout(titleBar);
     tl->setContentsMargins(24, 0, 24, 0);
-    auto* title = new QLabel("CPU", titleBar);
-    title->setStyleSheet(
-        "color:#c0c0c0;font-size:16px;font-weight:600;background:transparent;");
+    auto* title = new QLabel(Style::heading("CPU"), titleBar);
+    title->setStyleSheet(Style::skin(
+        "color:#c0c0c0;font-size:16px;font-weight:600;background:transparent;"));
     tl->addWidget(title);
     tl->addStretch();
     m_modelLabel = new QLabel("", titleBar);
-    m_modelLabel->setStyleSheet(
-        "color:#444;font-size:12px;background:transparent;");
+    m_modelLabel->setStyleSheet(Style::skin(
+        "color:#444;font-size:12px;background:transparent;"));
     tl->addWidget(m_modelLabel);
     outer->addWidget(titleBar);
 
     auto* divider = new QWidget(this);
     divider->setFixedHeight(1);
-    divider->setStyleSheet("background:#1a1a1a;");
+    divider->setStyleSheet(Style::skin("background:#1a1a1a;"));
     outer->addWidget(divider);
 
     // scroll area because core counts can get silly fast
@@ -64,7 +64,7 @@ CpuSection::CpuSection(QWidget* parent) : QWidget(parent) {
     outer->addWidget(scroll);
 
     auto* inner = new QWidget();
-    inner->setStyleSheet("background:transparent;");
+    inner->setStyleSheet(Style::skin("background:transparent;"));
     scroll->setWidget(inner);
 
     auto* vbox = new QVBoxLayout(inner);
@@ -73,8 +73,9 @@ CpuSection::CpuSection(QWidget* parent) : QWidget(parent) {
 
     // overall cpu card at the top
     auto* overallCard = new QWidget(inner);
-    overallCard->setStyleSheet(
-        "background:#161616;border:1px solid #1e1e1e;border-radius:9px;");
+    overallCard->setObjectName("card");
+    overallCard->setStyleSheet(Style::skin(
+        "background:#161616;border:1px solid #1e1e1e;border-radius:9px;"));
     auto* oc = new QVBoxLayout(overallCard);
     oc->setContentsMargins(16, 14, 16, 14);
     oc->setSpacing(8);
@@ -83,9 +84,9 @@ CpuSection::CpuSection(QWidget* parent) : QWidget(parent) {
     auto* usageRow = new QHBoxLayout();
 
     m_overallPctLabel = new QLabel("—", overallCard);
-    m_overallPctLabel->setStyleSheet(
+    m_overallPctLabel->setStyleSheet(Style::skin(
         "color:#00e5ff;font-size:28px;font-weight:700;"
-        "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;");
+        "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;"));
     usageRow->addWidget(m_overallPctLabel);
     usageRow->addSpacing(12);
 
@@ -124,8 +125,9 @@ CpuSection::CpuSection(QWidget* parent) : QWidget(parent) {
 
     // core list box
     m_coresContainer = new QWidget(inner);
-    m_coresContainer->setStyleSheet(
-        "background:#161616;border:1px solid #1e1e1e;border-radius:9px;");
+    m_coresContainer->setObjectName("card");
+    m_coresContainer->setStyleSheet(Style::skin(
+        "background:#161616;border:1px solid #1e1e1e;border-radius:9px;"));
     vbox->addWidget(m_coresContainer);
     vbox->addStretch();
 
@@ -183,10 +185,10 @@ void CpuSection::onCpuUpdated(CpuData d) {
     const QColor c = barColor(pct);
 
     m_overallPctLabel->setText(QString::number(pct, 'f', 1) + "%");
-    m_overallPctLabel->setStyleSheet(QString(
+    m_overallPctLabel->setStyleSheet(Style::skin(QString(
         "color:%1;font-size:28px;font-weight:700;"
         "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;")
-        .arg(c.name()));
+        .arg(c.name())));
 
     m_overallBar->setValue(pct);
     m_overallBar->setColor(c);

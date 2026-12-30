@@ -10,6 +10,7 @@
 
 #include "ui/sidebar.h"
 #include "ui/stylesheet.h"
+#include "ui/toggleswitch.h"
 
 namespace {
 QString sectionVisibleKey(int id) {
@@ -23,9 +24,10 @@ bool sectionVisible(QSettings& settings, int id) {
 
 QWidget* makeCard(QWidget* parent) {
     auto* card = new QWidget(parent);
-    card->setStyleSheet(QString(
+    card->setObjectName("card");
+    card->setStyleSheet(Style::skin(QString(
         "background:%1;border:1px solid %2;border-radius:12px;")
-        .arg(Style::card(), Style::border()));
+        .arg(Style::card(), Style::border())));
     return card;
 }
 }
@@ -41,17 +43,17 @@ SettingsSection::SettingsSection(QSettings* settings, QWidget* parent)
     auto* titleLayout = new QHBoxLayout(titleBar);
     titleLayout->setContentsMargins(20, 0, 20, 0);
 
-    auto* title = new QLabel("Settings", titleBar);
-    title->setStyleSheet(QString(
+    auto* title = new QLabel(Style::heading("Settings"), titleBar);
+    title->setStyleSheet(Style::skin(QString(
         "color:%1;font-size:15px;font-weight:600;background:transparent;")
-        .arg(Style::textPri()));
+        .arg(Style::textPri())));
     titleLayout->addWidget(title);
     titleLayout->addStretch();
     outer->addWidget(titleBar);
 
     auto* divider = new QWidget(this);
     divider->setFixedHeight(1);
-    divider->setStyleSheet(QString("background:%1;").arg(Style::border()));
+    divider->setStyleSheet(Style::skin(QString("background:%1;").arg(Style::border())));
     outer->addWidget(divider);
 
     auto* scroll = new QScrollArea(this);
@@ -86,10 +88,10 @@ void SettingsSection::buildAppearanceCard(QVBoxLayout* root) {
     layout->setContentsMargins(16, 14, 16, 16);
     layout->setSpacing(12);
 
-    auto* title = new QLabel("Appearance", card);
-    title->setStyleSheet(QString(
+    auto* title = new QLabel(Style::heading("Appearance"), card);
+    title->setStyleSheet(Style::skin(QString(
         "color:%1;font-size:14px;font-weight:600;background:transparent;")
-        .arg(Style::textPri()));
+        .arg(Style::textPri())));
     layout->addWidget(title);
 
     auto* subtitle = new QLabel(
@@ -97,10 +99,25 @@ void SettingsSection::buildAppearanceCard(QVBoxLayout* root) {
         "error is for hot alerts, info is the second pop color, and the surface colors steer the overall mood.",
         card);
     subtitle->setWordWrap(true);
-    subtitle->setStyleSheet(QString(
+    subtitle->setStyleSheet(Style::skin(QString(
         "color:%1;font-size:11px;line-height:1.35;background:transparent;")
-        .arg(Style::textSec()));
+        .arg(Style::textSec())));
     layout->addWidget(subtitle);
+
+    auto* terminalRow = new QHBoxLayout();
+    auto* terminalLabel = new QLabel("Terminal style", card);
+    terminalLabel->setStyleSheet(QString("color:%1;font-size:13px;background:transparent;")
+        .arg(Style::textPri()));
+    auto* terminalSwitch = new ToggleSwitch(card);
+    terminalSwitch->setChecked(Style::terminal());
+    connect(terminalSwitch, &QAbstractButton::toggled, this, [this](bool on) {
+        m_settings->setValue("ui/terminal", on);
+        emit themeChanged();
+    });
+    terminalRow->addWidget(terminalLabel);
+    terminalRow->addStretch();
+    terminalRow->addWidget(terminalSwitch);
+    layout->addLayout(terminalRow);
 
     addRolePicker(layout, {"accent", "Main Accent", "active states, graphs, highlights"}, palette);
     addRolePicker(layout, {"warning", "Warning Accent", "hot but not on fire yet"}, palette);
@@ -129,19 +146,19 @@ void SettingsSection::buildVisibilityCard(QVBoxLayout* root) {
     layout->setContentsMargins(16, 14, 16, 16);
     layout->setSpacing(10);
 
-    auto* title = new QLabel("Visible Sections", card);
-    title->setStyleSheet(QString(
+    auto* title = new QLabel(Style::heading("Visible Sections"), card);
+    title->setStyleSheet(Style::skin(QString(
         "color:%1;font-size:14px;font-weight:600;background:transparent;")
-        .arg(Style::textPri()));
+        .arg(Style::textPri())));
     layout->addWidget(title);
 
     auto* subtitle = new QLabel(
         "Hide pages you do not care about. Settings stays visible so you never lock yourself out of the controls.",
         card);
     subtitle->setWordWrap(true);
-    subtitle->setStyleSheet(QString(
+    subtitle->setStyleSheet(Style::skin(QString(
         "color:%1;font-size:11px;background:transparent;")
-        .arg(Style::textSec()));
+        .arg(Style::textSec())));
     layout->addWidget(subtitle);
 
     auto* grid = new QGridLayout();
@@ -174,15 +191,15 @@ void SettingsSection::addRolePicker(QVBoxLayout* root, const RoleMeta& role,
     layout->setSpacing(6);
 
     auto* hdr = new QLabel(role.label, wrap);
-    hdr->setStyleSheet(QString(
+    hdr->setStyleSheet(Style::skin(QString(
         "color:%1;font-size:12px;font-weight:600;background:transparent;")
-        .arg(Style::textPri()));
+        .arg(Style::textPri())));
     layout->addWidget(hdr);
 
     auto* desc = new QLabel(role.description, wrap);
-    desc->setStyleSheet(QString(
+    desc->setStyleSheet(Style::skin(QString(
         "color:%1;font-size:10px;background:transparent;")
-        .arg(Style::textSec()));
+        .arg(Style::textSec())));
     layout->addWidget(desc);
 
     auto* row = new QHBoxLayout();
@@ -237,13 +254,13 @@ void SettingsSection::updateSwatchStyles() {
             const bool selected = color.compare(current, Qt::CaseInsensitive) == 0;
             button->setChecked(selected);
             button->setStyleSheet(QString(
-                "QPushButton{background:%1;border:%2 solid %3;border-radius:13px;padding:0;}"
+                "QPushButton{background:%1;border:%2 solid %3;border-radius:%5px;padding:0;}"
                 "QPushButton:hover{border-color:%4;}"
                 "QPushButton:checked{border-color:%4;}")
                 .arg(color,
                      selected ? "2px" : "1px",
                      selected ? Style::textPri() : Style::border(),
-                     Style::accent()));
+                     Style::accent()).arg(Style::terminal() ? 0 : 13));
         }
     }
     syncVisibilityChecks();

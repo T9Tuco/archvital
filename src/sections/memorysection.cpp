@@ -18,15 +18,15 @@ static QString fmtKB(long long kb) {
 
 static QLabel* field(const QString& text, QWidget* parent) {
     auto* l = new QLabel(text, parent);
-    l->setStyleSheet("color: #9e9e9e; font-size: 12px; background: transparent;");
+    l->setStyleSheet(Style::skin("color: #9e9e9e; font-size: 12px; background: transparent;"));
     return l;
 }
 
 static QLabel* value(const QString& text, QWidget* parent) {
     auto* l = new QLabel(text, parent);
-    l->setStyleSheet(
+    l->setStyleSheet(Style::skin(
         "color: #e0e0e0; font-size: 13px; "
-        "font-family: 'JetBrains Mono','Fira Mono',monospace; background: transparent;");
+        "font-family: 'JetBrains Mono','Fira Mono',monospace; background: transparent;"));
     return l;
 }
 
@@ -34,15 +34,15 @@ MemorySection::MemorySection(QWidget* parent) : QWidget(parent) {
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
 
-    auto* header = new QLabel("Memory", this);
-    header->setStyleSheet(
+    auto* header = new QLabel(Style::heading("Memory"), this);
+    header->setStyleSheet(Style::skin(
         "color: #e0e0e0; font-size: 18px; font-weight: 700; "
-        "padding: 20px 24px 8px; background: transparent;");
+        "padding: 20px 24px 8px; background: transparent;"));
     outer->addWidget(header);
 
     auto* sep = new QWidget(this);
     sep->setFixedHeight(1);
-    sep->setStyleSheet("background: #2a2a2a;");
+    sep->setStyleSheet(Style::skin("background: #2a2a2a;"));
     outer->addWidget(sep);
 
     auto* scroll = new QScrollArea(this);
@@ -51,7 +51,7 @@ MemorySection::MemorySection(QWidget* parent) : QWidget(parent) {
     outer->addWidget(scroll);
 
     auto* inner = new QWidget();
-    inner->setStyleSheet("background: transparent;");
+    inner->setStyleSheet(Style::skin("background: transparent;"));
     scroll->setWidget(inner);
 
     auto* vbox = new QVBoxLayout(inner);
@@ -60,8 +60,9 @@ MemorySection::MemorySection(QWidget* parent) : QWidget(parent) {
 
     // this card is the quick "how bad is it right now" snapshot
     auto* usageCard = new QWidget(inner);
-    usageCard->setStyleSheet(
-        "background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 10px;");
+    usageCard->setObjectName("card");
+    usageCard->setStyleSheet(Style::skin(
+        "background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 10px;"));
     auto* ul = new QVBoxLayout(usageCard);
     ul->setContentsMargins(16, 14, 16, 14);
     ul->setSpacing(10);
@@ -69,14 +70,14 @@ MemorySection::MemorySection(QWidget* parent) : QWidget(parent) {
     // big percent on the left, raw numbers on the right
     auto* topRow = new QHBoxLayout();
     m_pctLabel = new QLabel("—", usageCard);
-    m_pctLabel->setStyleSheet(
+    m_pctLabel->setStyleSheet(Style::skin(
         "color: #00e5ff; font-size: 24px; font-weight: 700; "
-        "font-family: 'JetBrains Mono','Fira Mono',monospace; background: transparent;");
+        "font-family: 'JetBrains Mono','Fira Mono',monospace; background: transparent;"));
     topRow->addWidget(m_pctLabel);
     topRow->addStretch();
     m_usedLabel = new QLabel("—", usageCard);
-    m_usedLabel->setStyleSheet(
-        "color: #e0e0e0; font-size: 14px; background: transparent;");
+    m_usedLabel->setStyleSheet(Style::skin(
+        "color: #e0e0e0; font-size: 14px; background: transparent;"));
     topRow->addWidget(m_usedLabel);
     ul->addLayout(topRow);
 
@@ -123,16 +124,17 @@ MemorySection::MemorySection(QWidget* parent) : QWidget(parent) {
     // the ram details, but it's the number people actually come looking
     // for once the system starts stuttering
     auto* swapCard = new QWidget(inner);
-    swapCard->setStyleSheet(
-        "background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 10px;");
+    swapCard->setObjectName("card");
+    swapCard->setStyleSheet(Style::skin(
+        "background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 10px;"));
     auto* swl = new QVBoxLayout(swapCard);
     swl->setContentsMargins(16, 14, 16, 14);
     swl->setSpacing(10);
 
     auto* swapTopRow = new QHBoxLayout();
     auto* swapTitle = new QLabel("Swap", swapCard);
-    swapTitle->setStyleSheet(
-        "color: #9e9e9e; font-size: 12px; font-weight: 600; background: transparent;");
+    swapTitle->setStyleSheet(Style::skin(
+        "color: #9e9e9e; font-size: 12px; font-weight: 600; background: transparent;"));
     swapTopRow->addWidget(swapTitle);
     swapTopRow->addStretch();
     m_swapPctLabel = value("—", swapCard);
@@ -149,8 +151,8 @@ MemorySection::MemorySection(QWidget* parent) : QWidget(parent) {
 
     // the usual suspects that are eating memory right now
     auto* procHeader = new QLabel("Top Memory Consumers", inner);
-    procHeader->setStyleSheet(
-        "color: #9e9e9e; font-size: 12px; font-weight: 600; background: transparent;");
+    procHeader->setStyleSheet(Style::skin(
+        "color: #9e9e9e; font-size: 12px; font-weight: 600; background: transparent;"));
     vbox->addWidget(procHeader);
 
     m_procTable = new QTableWidget(0, 4, inner);
@@ -177,11 +179,11 @@ MemorySection::MemorySection(QWidget* parent) : QWidget(parent) {
 
 void MemorySection::onMemoryUpdated(MemoryData d) {
     m_pctLabel->setText(QString::number(d.usagePercent, 'f', 1) + "%");
-    m_pctLabel->setStyleSheet(QString(
+    m_pctLabel->setStyleSheet(Style::skin(QString(
         "color: %1; font-size: 24px; font-weight: 700; "
         "font-family: 'JetBrains Mono','Fira Mono',monospace; background: transparent;")
         .arg(d.usagePercent >= 90 ? Style::error() :
-             d.usagePercent >= 70 ? Style::warning() : Style::accent()));
+             d.usagePercent >= 70 ? Style::warning() : Style::accent())));
 
     m_usedLabel->setText(fmtKB(d.usedKB) + " / " + fmtKB(d.totalKB));
     m_bar->setValue(d.usagePercent);

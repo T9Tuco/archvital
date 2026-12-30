@@ -15,35 +15,50 @@ if you're here, you're probably one of these:
 
 ## what is this place?
 
-it's a qt6/c++20 app that watches your machine and tries to stay calm about it. no cockpit full of gauges, no ancient gray table either, just the numbers you actually look at:
+it's a qt6/c++20 app that watches your machine and tries to stay calm about it. just the numbers you actually look at:
 
-* a compact `overview` page for the important stuff at a glance
-* dedicated pages for `cpu`, `memory`, `gpu`, `disk`, `network`, and `tasks`
+* `overview` for the important stuff at a glance
+* dedicated pages for `cpu`, `memory`, `gpu`, `disks`, `network` and `tasks`
 * per process network and gpu usage in the task manager (network needs `nethogs`, gpu needs an amdgpu/i915/nvidia driver)
-* a `diagnostics` page that runs a few health checks (failed systemd units, journal errors, temps, swap, zombie processes) and spits out a copyable report
-* a `settings` page for theme colors and which sections even show up
-* sparklines, bars, cards, a sidebar that remembers if it was collapsed, all of it saved through `qsettings` so it doesn't forget who you are between launches
+* `diagnostics` runs a few health checks (failed systemd units, journal errors, temps, swap, zombies) and gives you a report to copy
+* `settings` for colors, visible sections and the terminal style switch
 
-## screenshots
+## terminal style
 
-### main window
-<img src="how it looks/2026-04-19-224810_1914x1068_scrot.png" alt="Main Window" width="600">
+flip `settings -> appearance -> terminal style` and the whole app turns into something that fits next to dwm: monospace, square corners, segmented bars. it applies instantly, and both looks keep their own colors.
 
-### cpu section
-<img src="how it looks/2026-04-19-224818_1914x1074_scrot.png" alt="CPU Section" width="600">
+it's on `main` and in `archvital-git`. the tagged release doesn't have it yet.
 
-### memory section
-<img src="how it looks/2026-04-19-224829_1912x1079_scrot.png" alt="Memory Section" width="600">
+### boot screen
+<img src="how it looks/terminal/boot.png" alt="boot screen with a segmented loading bar" width="700">
 
-### task section
-<img src="how it looks/2026-04-19-224907_1912x1037_scrot.png" alt="Disk Section" width="600">
+shown on startup in terminal style. any key or click skips it.
 
-### settings section
-<img src="how it looks/2026-04-19-224916_1898x1027_scrot.png" alt="Network Section" width="600">
+### overview
+<img src="how it looks/terminal/overview.png" alt="overview page in terminal style" width="700">
 
-## why it looks like this
+cpu, memory, gpu, disk, network, uptime and load on one screen, with host and kernel on top.
 
-most system monitors drift into one of two extremes, they either look like they escaped the 90s and feel cramped, or they throw every metric on screen at once and turn into noise. archvital tries to sit in the middle: enough detail to actually be useful, still pleasant to look at for more than ten seconds.
+### cpu
+<img src="how it looks/terminal/cpu.png" alt="cpu page with per core bars" width="700">
+
+total load, package temperature and history, then usage, clock and temperature per core.
+
+### memory
+<img src="how it looks/terminal/memory.png" alt="memory page with top consumers" width="700">
+
+ram and swap with history, and the processes eating most of it.
+
+### settings
+<img src="how it looks/terminal/settings.png" alt="settings page with the terminal style switch" width="700">
+
+the style switch, plus accent and surface colors.
+
+## classic style
+
+the default. rounded cards and a cyan accent.
+
+<img src="how it looks/2026-04-19-224810_1914x1068_scrot.png" alt="classic style overview" width="700">
 
 ## tech stack
 
@@ -126,6 +141,7 @@ you'll mainly need:
 on arch that's roughly:
 
 * `qt6-base`
+* `ttf-jetbrains-mono-nerd` (optional, the font for terminal style)
 * `cmake`
 * `gcc` or `clang`
 
@@ -147,7 +163,8 @@ archvital remembers a few things so it feels like a normal desktop app instead o
 * window geometry
 * collapsed sidebar state
 * last opened section
-* selected theme colors
+* selected theme colors, per style
+* whether terminal style is on
 * which sections are shown or hidden
 
 all through `qsettings`.

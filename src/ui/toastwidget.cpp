@@ -1,4 +1,5 @@
 #include "toastwidget.h"
+#include "stylesheet.h"
 
 #include <QHBoxLayout>
 #include <QPainter>
@@ -14,10 +15,10 @@ ToastWidget::ToastWidget(const QString& message, ToastType type, QWidget* parent
     setMaximumWidth(460);
 
     switch (type) {
-        case ToastType::Success: m_accentColor = QColor("#00e5ff"); break;
-        case ToastType::Warning: m_accentColor = QColor("#ff9800"); break;
-        case ToastType::Error:   m_accentColor = QColor("#ff1744"); break;
-        default:                 m_accentColor = QColor("#651fff"); break;
+        case ToastType::Success: m_accentColor = QColor(Style::terminal() ? "#ffffff" : "#00e5ff"); break;
+        case ToastType::Warning: m_accentColor = QColor(Style::terminal() ? "#bbbbbb" : "#ff9800"); break;
+        case ToastType::Error:   m_accentColor = QColor(Style::terminal() ? "#cc4444" : "#ff1744"); break;
+        default:                 m_accentColor = QColor(Style::terminal() ? "#6aaa6a" : "#651fff"); break;
     }
 
     QString icon;
@@ -33,13 +34,13 @@ ToastWidget::ToastWidget(const QString& message, ToastType type, QWidget* parent
     layout->setSpacing(10);
 
     auto* iconLabel = new QLabel(icon, this);
-    iconLabel->setStyleSheet(
+    iconLabel->setStyleSheet(Style::skin(
         QString("color: %1; font-size: 16px; font-weight: bold; background: transparent;")
-            .arg(m_accentColor.name()));
+            .arg(m_accentColor.name())));
     layout->addWidget(iconLabel);
 
     m_label = new QLabel(message, this);
-    m_label->setStyleSheet("color: #e0e0e0; font-size: 13px; background: transparent;");
+    m_label->setStyleSheet(Style::skin("color: #e0e0e0; font-size: 13px; background: transparent;"));
     m_label->setWordWrap(false);
     layout->addWidget(m_label, 1);
 
@@ -85,14 +86,14 @@ void ToastWidget::paintEvent(QPaintEvent*) {
     p.setOpacity(static_cast<double>(m_opacity));
 
     QPainterPath path;
-    path.addRoundedRect(rect(), 10, 10);
+    path.addRoundedRect(rect(), Style::terminal() ? 0 : 10, Style::terminal() ? 0 : 10);
 
     // Background
     p.fillPath(path, QColor(0x1a, 0x1a, 0x1a, 230));
 
     // Accent left bar
     QPainterPath bar;
-    bar.addRoundedRect(QRectF(0, 4, 4, height() - 8), 2, 2);
+    bar.addRoundedRect(QRectF(0, 4, 4, height() - 8), Style::terminal() ? 0 : 2, Style::terminal() ? 0 : 2);
     p.fillPath(bar, m_accentColor);
 
     // Border

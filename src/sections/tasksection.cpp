@@ -172,14 +172,14 @@ TaskSection::TaskSection(QWidget* parent) : QWidget(parent) {
     headerRow->setContentsMargins(24, 16, 24, 10);
     headerRow->setSpacing(12);
 
-    auto* headerLabel = new QLabel("Task Manager", this);
-    headerLabel->setStyleSheet(
-        "color:#e0e0e0;font-size:18px;font-weight:700;background:transparent;");
+    auto* headerLabel = new QLabel(Style::heading("Task Manager", "tasks"), this);
+    headerLabel->setStyleSheet(Style::skin(
+        "color:#e0e0e0;font-size:18px;font-weight:700;background:transparent;"));
     headerRow->addWidget(headerLabel);
     headerRow->addStretch();
 
     m_countLabel = new QLabel("", this);
-    m_countLabel->setStyleSheet("color:#555;font-size:12px;background:transparent;");
+    m_countLabel->setStyleSheet(Style::skin("color:#555;font-size:12px;background:transparent;"));
     headerRow->addWidget(m_countLabel);
     outer->addLayout(headerRow);
 
@@ -207,7 +207,7 @@ TaskSection::TaskSection(QWidget* parent) : QWidget(parent) {
     // Separator
     auto* sep = new QWidget(this);
     sep->setFixedHeight(1);
-    sep->setStyleSheet("background:#2a2a2a;");
+    sep->setStyleSheet(Style::skin("background:#2a2a2a;"));
     outer->addWidget(sep);
 
     // View stack

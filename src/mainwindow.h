@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QPointer>
+
 #include <QMainWindow>
 #include <QStackedWidget>
 #include <QSettings>
@@ -7,6 +9,8 @@
 #include "core/datastructs.h"
 #include "ui/sidebar.h"
 #include "ui/toastmanager.h"
+
+class BootScreen;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -28,6 +32,7 @@ private slots:
                          QVector<DiskDeviceData> devs);
 
 private:
+    QPointer<BootScreen> m_boot;
     void setupUI();
     void saveGeometry();
     void restoreGeometry();

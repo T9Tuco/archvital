@@ -28,15 +28,15 @@ DiskSection::DiskSection(QWidget* parent) : QWidget(parent) {
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
 
-    auto* header = new QLabel("Disks", this);
-    header->setStyleSheet(
+    auto* header = new QLabel(Style::heading("Disks"), this);
+    header->setStyleSheet(Style::skin(
         "color:#e0e0e0;font-size:18px;font-weight:700;"
-        "padding:20px 24px 8px;background:transparent;");
+        "padding:20px 24px 8px;background:transparent;"));
     outer->addWidget(header);
 
     auto* sep = new QWidget(this);
     sep->setFixedHeight(1);
-    sep->setStyleSheet("background:#2a2a2a;");
+    sep->setStyleSheet(Style::skin("background:#2a2a2a;"));
     outer->addWidget(sep);
 
     auto* scroll = new QScrollArea(this);
@@ -45,7 +45,7 @@ DiskSection::DiskSection(QWidget* parent) : QWidget(parent) {
     outer->addWidget(scroll);
 
     auto* inner = new QWidget();
-    inner->setStyleSheet("background:transparent;");
+    inner->setStyleSheet(Style::skin("background:transparent;"));
     scroll->setWidget(inner);
 
     auto* vbox = new QVBoxLayout(inner);
@@ -53,24 +53,24 @@ DiskSection::DiskSection(QWidget* parent) : QWidget(parent) {
     vbox->setSpacing(16);
 
     auto* fsHdr = new QLabel("Filesystems", inner);
-    fsHdr->setStyleSheet(
-        "color:#9e9e9e;font-size:12px;font-weight:600;background:transparent;");
+    fsHdr->setStyleSheet(Style::skin(
+        "color:#9e9e9e;font-size:12px;font-weight:600;background:transparent;"));
     vbox->addWidget(fsHdr);
 
     m_partContainer = new QWidget(inner);
-    m_partContainer->setStyleSheet("background:transparent;");
+    m_partContainer->setStyleSheet(Style::skin("background:transparent;"));
     m_partLayout = new QVBoxLayout(m_partContainer);
     m_partLayout->setContentsMargins(0, 0, 0, 0);
     m_partLayout->setSpacing(10);
     vbox->addWidget(m_partContainer);
 
     auto* devHdr = new QLabel("Block Devices I/O", inner);
-    devHdr->setStyleSheet(
-        "color:#9e9e9e;font-size:12px;font-weight:600;background:transparent;");
+    devHdr->setStyleSheet(Style::skin(
+        "color:#9e9e9e;font-size:12px;font-weight:600;background:transparent;"));
     vbox->addWidget(devHdr);
 
     m_devContainer = new QWidget(inner);
-    m_devContainer->setStyleSheet("background:transparent;");
+    m_devContainer->setStyleSheet(Style::skin("background:transparent;"));
     m_devLayout = new QVBoxLayout(m_devContainer);
     m_devLayout->setContentsMargins(0, 0, 0, 0);
     m_devLayout->setSpacing(10);
@@ -97,8 +97,9 @@ void DiskSection::onDiskUpdated(QVector<DiskPartitionData> parts,
 
     for (const auto& p : parts) {
         auto* card = new QWidget(m_partContainer);
-        card->setStyleSheet(
-            "background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px;");
+        card->setObjectName("card");
+        card->setStyleSheet(Style::skin(
+            "background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px;"));
         auto* cl = new QVBoxLayout(card);
         cl->setContentsMargins(14, 12, 14, 12);
         cl->setSpacing(8);
@@ -106,15 +107,15 @@ void DiskSection::onDiskUpdated(QVector<DiskPartitionData> parts,
         // Top row: mount point and percentage
         auto* row1 = new QHBoxLayout();
         auto* mpLabel = new QLabel(p.mountPoint, card);
-        mpLabel->setStyleSheet(
-            "color:#e0e0e0;font-size:14px;font-weight:600;background:transparent;");
+        mpLabel->setStyleSheet(Style::skin(
+            "color:#e0e0e0;font-size:14px;font-weight:600;background:transparent;"));
         row1->addWidget(mpLabel);
         row1->addStretch();
         auto* pctLbl = new QLabel(
             QString::number(p.usagePercent, 'f', 1) + "%", card);
-        pctLbl->setStyleSheet(QString("color:%1;font-size:14px;font-weight:700;"
+        pctLbl->setStyleSheet(Style::skin(QString("color:%1;font-size:14px;font-weight:700;"
             "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;")
-            .arg(barColor(p.usagePercent).name()));
+            .arg(barColor(p.usagePercent).name())));
         row1->addWidget(pctLbl);
         cl->addLayout(row1);
 
@@ -124,23 +125,23 @@ void DiskSection::onDiskUpdated(QVector<DiskPartitionData> parts,
         bar->setRange(0, 1000);
         bar->setValue(static_cast<int>(p.usagePercent * 10));
         bar->setTextVisible(false);
-        bar->setStyleSheet(QString(
+        bar->setStyleSheet(Style::skin(QString(
             "QProgressBar{background:#222;border:none;border-radius:4px;}"
             "QProgressBar::chunk{background:%1;border-radius:4px;}")
-            .arg(barColor(p.usagePercent).name()));
+            .arg(barColor(p.usagePercent).name())));
         cl->addWidget(bar);
 
         // Detail row
         auto* row2 = new QHBoxLayout();
         auto* devLbl = new QLabel(p.device + "  [" + p.fsType + "]", card);
-        devLbl->setStyleSheet("color:#555;font-size:11px;background:transparent;");
+        devLbl->setStyleSheet(Style::skin("color:#555;font-size:11px;background:transparent;"));
         row2->addWidget(devLbl);
         row2->addStretch();
         auto* sizeLbl = new QLabel(
             fmtBytes(p.usedBytes) + " / " + fmtBytes(p.totalBytes), card);
-        sizeLbl->setStyleSheet(
+        sizeLbl->setStyleSheet(Style::skin(
             "color:#9e9e9e;font-size:12px;"
-            "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;");
+            "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;"));
         row2->addWidget(sizeLbl);
         cl->addLayout(row2);
 
@@ -150,37 +151,38 @@ void DiskSection::onDiskUpdated(QVector<DiskPartitionData> parts,
     // Block device I/O cards
     for (const auto& d : devs) {
         auto* card = new QWidget(m_devContainer);
-        card->setStyleSheet(
-            "background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px;");
+        card->setObjectName("card");
+        card->setStyleSheet(Style::skin(
+            "background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px;"));
         auto* cl = new QHBoxLayout(card);
         cl->setContentsMargins(14, 12, 14, 12);
         cl->setSpacing(20);
 
         auto* devLbl = new QLabel(d.device, card);
-        devLbl->setStyleSheet(
-            "color:#e0e0e0;font-size:14px;font-weight:600;background:transparent;");
+        devLbl->setStyleSheet(Style::skin(
+            "color:#e0e0e0;font-size:14px;font-weight:600;background:transparent;"));
         cl->addWidget(devLbl);
         cl->addStretch();
 
         auto* rdLbl = new QLabel("↓ " + fmtBytes(d.readBytesPerSec) + "/s", card);
-        rdLbl->setStyleSheet(QString("color:%1;font-size:13px;"
+        rdLbl->setStyleSheet(Style::skin(QString("color:%1;font-size:13px;"
             "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;")
-            .arg(Style::accent()));
+            .arg(Style::accent())));
         cl->addWidget(rdLbl);
 
         auto* wrLbl = new QLabel("↑ " + fmtBytes(d.writeBytesPerSec) + "/s", card);
-        wrLbl->setStyleSheet(QString("color:%1;font-size:13px;"
+        wrLbl->setStyleSheet(Style::skin(QString("color:%1;font-size:13px;"
             "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;")
-            .arg(Style::info()));
+            .arg(Style::info())));
         cl->addWidget(wrLbl);
 
         if (d.tempCelsius >= 0) {
             const QString tc = d.tempCelsius >= 60 ? Style::error() :
                                d.tempCelsius >= 45 ? Style::warning() : Style::accent();
             auto* tLbl = new QLabel(QString::number(d.tempCelsius, 'f', 0) + "°C", card);
-            tLbl->setStyleSheet(QString("color:%1;font-size:13px;"
+            tLbl->setStyleSheet(Style::skin(QString("color:%1;font-size:13px;"
                 "font-family:'JetBrains Mono','Fira Mono',monospace;background:transparent;")
-                .arg(tc));
+                .arg(tc)));
             cl->addWidget(tLbl);
         }
 

@@ -37,6 +37,25 @@ void SidebarButton::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
 
+    // terminal style: prompt entries, the active one inverted like a dwm tag
+    if (Style::terminal()) {
+        const QRect row = rect().adjusted(6, 2, -6, -2);
+        if (m_active)       p.fillRect(row, Style::accentColor());
+        else if (m_hovered) p.fillRect(row, Style::hoverColor());
+
+        QFont mono = Style::appFont();
+        mono.setPixelSize(12);
+        mono.setBold(m_active);
+        p.setFont(mono);
+        p.setPen(m_active ? Style::bgColor() : Style::textSecColor());
+        if (m_collapsed)
+            p.drawText(rect(), Qt::AlignCenter, m_abbr.toLower());
+        else
+            p.drawText(row.adjusted(8, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft,
+                       (m_active ? "> " : "  ") + m_label.toLower());
+        return;
+    }
+
     const QRectF bg = QRectF(rect()).adjusted(6, 3, -6, -3);
 
     if (m_active) {
@@ -79,7 +98,7 @@ void SidebarButton::paintEvent(QPaintEvent*) {
 // the whole left rail
 
 Sidebar::Sidebar(QWidget* parent) : QWidget(parent) {
-    setFixedWidth(EXPANDED_W);
+    setFixedWidth(Style::terminal() ? EXPANDED_W + 12 : EXPANDED_W);
 
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
@@ -92,11 +111,11 @@ Sidebar::Sidebar(QWidget* parent) : QWidget(parent) {
     brandLayout->setContentsMargins(14, 0, 10, 0);
     brandLayout->setSpacing(0);
 
-    auto* brandLabel = new QLabel("archvital", brandWidget);
-    brandLabel->setStyleSheet(
+    auto* brandLabel = new QLabel(Style::terminal() ? "~/archvital" : "archvital", brandWidget);
+    brandLabel->setStyleSheet(Style::skin(
         QString("color:%1; font-size:13px; font-weight:700; "
-                "letter-spacing:1.6px; background:transparent;")
-            .arg(Style::accent()));
+                "letter-spacing:%2; background:transparent;")
+            .arg(Style::accent(), Style::terminal() ? "0px" : "1.6px")));
     brandLayout->addWidget(brandLabel);
     brandLayout->addStretch();
     root->addWidget(brandWidget);
@@ -104,7 +123,7 @@ Sidebar::Sidebar(QWidget* parent) : QWidget(parent) {
     // tiny spacer line so the top does not melt into the buttons
     auto* sep1 = new QWidget(this);
     sep1->setFixedHeight(1);
-    sep1->setStyleSheet(QString("background:%1;").arg(Style::border()));
+    sep1->setStyleSheet(Style::skin(QString("background:%1;").arg(Style::border())));
     root->addWidget(sep1);
     root->addSpacing(4);
 
@@ -124,7 +143,7 @@ Sidebar::Sidebar(QWidget* parent) : QWidget(parent) {
     // bottom row gets version text and the collapse toggle
     auto* sep2 = new QWidget(this);
     sep2->setFixedHeight(1);
-    sep2->setStyleSheet(QString("background:%1;").arg(Style::border()));
+    sep2->setStyleSheet(Style::skin(QString("background:%1;").arg(Style::border())));
     root->addWidget(sep2);
 
     auto* bottomWidget = new QWidget(this);
@@ -136,11 +155,11 @@ Sidebar::Sidebar(QWidget* parent) : QWidget(parent) {
     m_verBtn = new QPushButton(QString("v" APP_VERSION), bottomWidget);
     m_verBtn->setFlat(true);
     m_verBtn->setCursor(Qt::ArrowCursor);
-    m_verBtn->setStyleSheet(QString(
+    m_verBtn->setStyleSheet(Style::skin(QString(
         "QPushButton{color:%1;font-size:10px;background:transparent;"
         "border:none;padding:0;text-align:left;}"
         "QPushButton:hover{color:%1;}")
-        .arg(Style::textSec()));
+        .arg(Style::textSec())));
     connect(m_verBtn, &QPushButton::clicked, this, [this]{
         if (m_updateAvailable) showUpdateDialog();
     });
@@ -151,11 +170,11 @@ Sidebar::Sidebar(QWidget* parent) : QWidget(parent) {
     m_collapseBtn->setFlat(true);
     m_collapseBtn->setCursor(Qt::PointingHandCursor);
     m_collapseBtn->setFixedSize(24, 24);
-    m_collapseBtn->setStyleSheet(QString(
+    m_collapseBtn->setStyleSheet(Style::skin(QString(
         "QPushButton{color:%1;font-size:12px;font-weight:bold;"
         "background:transparent;border:none;border-radius:5px;}"
         "QPushButton:hover{color:%2;background:%3;}")
-        .arg(Style::textSec(), Style::accent(), Style::hover()));
+        .arg(Style::textSec(), Style::accent(), Style::hover())));
     connect(m_collapseBtn, &QPushButton::clicked, this, [this]{
         setCollapsed(!m_collapsed);
         emit collapseToggled(m_collapsed);
@@ -180,7 +199,7 @@ void Sidebar::setSectionVisible(int id, bool visible) {
 
 void Sidebar::setCollapsed(bool c) {
     m_collapsed = c;
-    setFixedWidth(c ? COLLAPSED_W : EXPANDED_W);
+    setFixedWidth(c ? COLLAPSED_W : EXPANDED_W + (Style::terminal() ? 12 : 0));
     m_collapseBtn->setText(c ? ">" : "<");
     m_verBtn->setVisible(!c);
     for (auto* btn : m_buttons)
@@ -238,11 +257,11 @@ void Sidebar::onUpdateCheckFinished(QNetworkReply* reply) {
     m_verBtn->setText(QString("v" APP_VERSION " ↑"));
     m_verBtn->setCursor(Qt::PointingHandCursor);
     m_verBtn->setToolTip(QString("v%1 available — click to update").arg(latest));
-    m_verBtn->setStyleSheet(QString(
+    m_verBtn->setStyleSheet(Style::skin(QString(
         "QPushButton{color:%1;font-size:10px;background:transparent;"
         "border:none;padding:0;text-align:left;text-decoration:underline;}"
         "QPushButton:hover{color:%2;}")
-        .arg(Style::accent(), Style::accent()));
+        .arg(Style::accent(), Style::accent())));
 }
 
 void Sidebar::showUpdateDialog() {
@@ -250,7 +269,7 @@ void Sidebar::showUpdateDialog() {
     dlg->setWindowTitle("Update Available");
     dlg->setAttribute(Qt::WA_DeleteOnClose);
     dlg->setFixedWidth(460);
-    dlg->setStyleSheet("background:#121212; color:#e0e0e0;");
+    dlg->setStyleSheet(Style::skin("background:#121212; color:#e0e0e0;"));
 
     auto* layout = new QVBoxLayout(dlg);
     layout->setSpacing(12);
@@ -258,11 +277,11 @@ void Sidebar::showUpdateDialog() {
 
     auto* title = new QLabel(
         QString("archvital v%1 is available").arg(m_latestVersion), dlg);
-    title->setStyleSheet("font-size:14px;font-weight:600;color:#e0e0e0;background:transparent;");
+    title->setStyleSheet(Style::skin("font-size:14px;font-weight:600;color:#e0e0e0;background:transparent;"));
     layout->addWidget(title);
 
     auto* desc = new QLabel("Run this in your terminal to update:", dlg);
-    desc->setStyleSheet("font-size:12px;color:#9e9e9e;background:transparent;");
+    desc->setStyleSheet(Style::skin("font-size:12px;color:#9e9e9e;background:transparent;"));
     layout->addWidget(desc);
 
     auto* cmd = new QLabel(
@@ -270,19 +289,19 @@ void Sidebar::showUpdateDialog() {
         "T9Tuco/archvital/main/install.sh | bash", dlg);
     cmd->setWordWrap(true);
     cmd->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    cmd->setStyleSheet(
+    cmd->setStyleSheet(Style::skin(
         "font-family:'JetBrains Mono','Fira Mono',monospace;"
         "font-size:11px;color:#e0e0e0;background:#1a1a1a;"
-        "border:1px solid #2a2a2a;border-radius:6px;padding:10px;");
+        "border:1px solid #2a2a2a;border-radius:6px;padding:10px;"));
     layout->addWidget(cmd);
 
     auto* closeBtn = new QPushButton("Close", dlg);
     closeBtn->setFlat(true);
-    closeBtn->setStyleSheet(QString(
+    closeBtn->setStyleSheet(Style::skin(QString(
         "QPushButton{color:%1;font-size:12px;background:transparent;"
         "border:1px solid %2;border-radius:5px;padding:5px 14px;}"
         "QPushButton:hover{color:%3;border-color:%3;}")
-        .arg(Style::textSec(), Style::border(), Style::accent()));
+        .arg(Style::textSec(), Style::border(), Style::accent())));
     connect(closeBtn, &QPushButton::clicked, dlg, &QDialog::close);
     layout->addWidget(closeBtn, 0, Qt::AlignRight);
 

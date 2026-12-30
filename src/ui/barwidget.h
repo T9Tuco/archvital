@@ -31,7 +31,11 @@ protected:
         // then the filled bit on top
         if (m_pct > 0.01) {
             const int fw = std::max(1, static_cast<int>(w * m_pct / 100.0));
-            p.fillRect(0, 0, fw, h, m_color);
+            if (Style::terminal())
+                for (int x = 0; x < fw; x += 7)
+                    p.fillRect(x, 0, std::min(5, fw - x), h, m_color);
+            else
+                p.fillRect(0, 0, fw, h, m_color);
         }
     }
 

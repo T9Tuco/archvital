@@ -1,7 +1,11 @@
 #pragma once
 #include <QString>
 #include <QColor>
+#include <QFont>
+#include <QFontDatabase>
 #include <QSettings>
+#include <QRegularExpression>
+#include <utility>
 
 namespace Style {
 
@@ -20,7 +24,50 @@ struct Theme {
     QString selected{"#0a2a30"};
 };
 
-inline Theme defaultTheme() { return {}; }
+// "terminal style" switch from the settings page
+inline bool& terminalFlag() {
+    static bool on = false;
+    return on;
+}
+inline bool terminal() { return terminalFlag(); }
+
+inline Theme defaultTheme() {
+    if (!terminal()) return {};
+    return {"#080808", "#080808", "#080808", "#2a2a2a", "#e8e8e8", "#888888",
+            "#ffffff", "#bbbbbb", "#cc4444", "#6aaa6a", "#161616", "#222222"};
+}
+
+// each look remembers its own colours
+inline const char* themeGroup() { return terminal() ? "theme-terminal" : "theme"; }
+
+// section titles read like shell commands in terminal style
+inline QString heading(const QString& classic, const QString& command = {}) {
+    if (!terminal()) return classic;
+    return "$ " + (command.isEmpty() ? classic.toLower() : command);
+}
+
+// rewrites a widget stylesheet for terminal style: square corners, monospace
+// font, void greys instead of the hardcoded classic colours
+inline QString skin(QString css, const QString& cardSelector = "#card") {
+    if (!terminal()) return css;
+
+    static const std::pair<const char*, const char*> colors[] = {
+        {"#00e5ff", "#ffffff"}, {"#ff9800", "#bbbbbb"}, {"#ff1744", "#cc4444"},
+        {"#121212", "#080808"}, {"#131313", "#080808"}, {"#161616", "#080808"},
+        {"#1a1a1a", "#0e0e0e"}, {"#1e1e1e", "#2a2a2a"}, {"#c0c0c0", "#e8e8e8"},
+        {"#e0e0e0", "#e8e8e8"}, {"#9e9e9e", "#888888"}};
+    for (const auto& [from, to] : colors) css.replace(from, to);
+
+    static const QRegularExpression radius(R"(border(-top-left|-top-right)?-radius:\s*\d+px;?)");
+    static const QRegularExpression mono(R"('JetBrains Mono',\s*'Fira Mono'(,\s*'Courier New')?)");
+    css.remove(radius);
+    css.replace(mono, "'JetBrainsMono Nerd Font'");
+
+    // a card border without a selector would also box every label inside it
+    static const QRegularExpression card(R"(^\s*background:[^{]*border:\s*1px solid)");
+    if (card.match(css).hasMatch()) css = cardSelector + "{" + css + "}";
+    return css;
+}
 inline Theme& currentThemeStorage() {
     static Theme theme = defaultTheme();
     return theme;
@@ -86,8 +133,9 @@ inline void setThemeColor(Theme& theme, const QString& role, const QString& colo
 }
 
 inline Theme loadTheme(QSettings& settings) {
+    terminalFlag() = settings.value("ui/terminal", false).toBool();
     Theme loaded = defaultTheme();
-    settings.beginGroup("theme");
+    settings.beginGroup(themeGroup());
     loaded.bg = settings.value("bg", loaded.bg).toString();
     loaded.surface = settings.value("surface", loaded.surface).toString();
     loaded.card = settings.value("card", loaded.card).toString();
@@ -106,7 +154,7 @@ inline Theme loadTheme(QSettings& settings) {
 }
 
 inline void saveTheme(QSettings& settings, const Theme& theme) {
-    settings.beginGroup("theme");
+    settings.beginGroup(themeGroup());
     settings.setValue("bg", theme.bg);
     settings.setValue("surface", theme.surface);
     settings.setValue("card", theme.card);
@@ -123,9 +171,22 @@ inline void saveTheme(QSettings& settings, const Theme& theme) {
     setTheme(theme);
 }
 
+inline QFont appFont() {
+    const auto families = QFontDatabase::families();
+    QFont font("Inter");
+    if (terminal())
+        font = families.contains("JetBrainsMono Nerd Font")
+             ? QFont("JetBrainsMono Nerd Font")
+             : QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    else if (!families.contains("Inter"))
+        font.setFamily("Noto Sans");
+    font.setPointSize(10);
+    return font;
+}
+
 inline QString appStyleSheet() {
     const auto& t = theme();
-    return QStringLiteral(R"(
+    QString css = QStringLiteral(R"(
 
 /* ── Base ──────────────────────────────────────────────────────────── */
 QMainWindow, QDialog {
@@ -273,6 +334,15 @@ QSplitter::handle { background: %11; }
         .arg(t.card)
         .arg(t.border)
         .arg(t.card);
+
+    if (terminal()) {
+        css.replace(R"("Inter", "Segoe UI", "Noto Sans", sans-serif)",
+                    R"("JetBrainsMono Nerd Font", "JetBrains Mono", monospace)");
+        css = skin(css);
+        css += QString("QProgressBar { border: 1px solid %1; }"
+                       "QProgressBar::chunk { width: 5px; margin: 1px; }").arg(t.border);
+    }
+    return css;
 }
 
 } // namespace Style

@@ -30,14 +30,7 @@ int main(int argc, char* argv[]) {
     // global app skin goes on once and then we leave it alone
     app.setStyleSheet(Style::appStyleSheet());
 
-    // try Inter first, fall back to something sane if the system does not have it
-    {
-        QFont font("Inter");
-        if (!QFontDatabase::families().contains("Inter"))
-            font.setFamily("Noto Sans");
-        font.setPointSize(10);
-        app.setFont(font);
-    }
+    app.setFont(Style::appFont());
 
     MainWindow w;
     w.show();

@@ -33,9 +33,9 @@ DiagnosticsSection::DiagnosticsSection(QWidget* parent) : QWidget(parent) {
     hdrRow->setContentsMargins(24, 16, 24, 10);
     hdrRow->setSpacing(12);
 
-    auto* hdrLabel = new QLabel("Diagnostics", this);
-    hdrLabel->setStyleSheet(
-        "color:#e0e0e0;font-size:18px;font-weight:700;background:transparent;");
+    auto* hdrLabel = new QLabel(Style::heading("Diagnostics"), this);
+    hdrLabel->setStyleSheet(Style::skin(
+        "color:#e0e0e0;font-size:18px;font-weight:700;background:transparent;"));
     hdrRow->addWidget(hdrLabel);
     hdrRow->addStretch();
 
@@ -51,12 +51,12 @@ DiagnosticsSection::DiagnosticsSection(QWidget* parent) : QWidget(parent) {
 
     auto* sep = new QWidget(this);
     sep->setFixedHeight(1);
-    sep->setStyleSheet("background:#2a2a2a;");
+    sep->setStyleSheet(Style::skin("background:#2a2a2a;"));
     outer->addWidget(sep);
 
     m_timestampLabel = new QLabel("Not yet run", this);
-    m_timestampLabel->setStyleSheet(
-        "color:#555;font-size:12px;padding:8px 24px 0;background:transparent;");
+    m_timestampLabel->setStyleSheet(Style::skin(
+        "color:#555;font-size:12px;padding:8px 24px 0;background:transparent;"));
     outer->addWidget(m_timestampLabel);
 
     auto* scroll = new QScrollArea(this);
@@ -65,7 +65,7 @@ DiagnosticsSection::DiagnosticsSection(QWidget* parent) : QWidget(parent) {
     outer->addWidget(scroll);
 
     auto* inner = new QWidget();
-    inner->setStyleSheet("background:transparent;");
+    inner->setStyleSheet(Style::skin("background:transparent;"));
     scroll->setWidget(inner);
 
     m_findingsLayout = new QVBoxLayout(inner);
@@ -124,8 +124,9 @@ void DiagnosticsSection::addFinding(const DiagnosticFinding& f) {
         f.severity == DiagnosticFinding::Severity::Warning ? Style::warning() :
         f.severity == DiagnosticFinding::Severity::Info    ? Style::info() :
                                                               "#2a2a2a";
-    card->setStyleSheet(QString(
-        "background:#1a1a1a;border:1px solid %1;border-radius:10px;").arg(borderColor));
+    card->setObjectName("card");
+    card->setStyleSheet(Style::skin(QString(
+        "background:#1a1a1a;border:1px solid %1;border-radius:10px;").arg(borderColor)));
 
     auto* cl = new QVBoxLayout(card);
     cl->setContentsMargins(14, 12, 14, 12);
@@ -143,23 +144,23 @@ void DiagnosticsSection::addFinding(const DiagnosticFinding& f) {
         f.severity == DiagnosticFinding::Severity::Info    ? Style::info() :
                                                               Style::accent();
     auto* iconLbl = new QLabel(icon, card);
-    iconLbl->setStyleSheet(
+    iconLbl->setStyleSheet(Style::skin(
         QString("color:%1;font-size:16px;font-weight:bold;background:transparent;")
-            .arg(color));
+            .arg(color)));
     titleRow->addWidget(iconLbl);
 
     auto* titleLbl = new QLabel(f.title, card);
-    titleLbl->setStyleSheet(
+    titleLbl->setStyleSheet(Style::skin(
         QString("color:%1;font-size:13px;font-weight:600;background:transparent;")
-            .arg(color));
+            .arg(color)));
     titleRow->addWidget(titleLbl);
     titleRow->addStretch();
     cl->addLayout(titleRow);
 
     if (!f.details.isEmpty()) {
         auto* detLbl = new QLabel(f.details, card);
-        detLbl->setStyleSheet(
-            "color:#9e9e9e;font-size:12px;background:transparent;padding-left:24px;");
+        detLbl->setStyleSheet(Style::skin(
+            "color:#9e9e9e;font-size:12px;background:transparent;padding-left:24px;"));
         detLbl->setWordWrap(true);
         cl->addWidget(detLbl);
     }
