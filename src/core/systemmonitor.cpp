@@ -191,10 +191,12 @@ void SystemMonitorWorker::readCpuData() {
     QVector<RawCpuStat> newStats;
     QTextStream ts(&f);
     QString line;
+    QVector<int> cpuIds;
     while (ts.readLineInto(&line)) {
         if (!line.startsWith("cpu")) break;
         const QStringList parts = line.split(' ', Qt::SkipEmptyParts);
         newStats.append(parseCpuStatLine(parts));
+        if (newStats.size() > 1) cpuIds.append(parts[0].mid(3).toInt());
     }
 
     CpuData data;
@@ -223,10 +225,11 @@ void SystemMonitorWorker::readCpuData() {
                 data.overallUsage = usage;
             } else {
                 CpuCoreData cd;
-                cd.coreId       = i - 1;
+                // offline cpus are missing from /proc/stat, so take the number from the label
+                cd.coreId       = i - 1 < cpuIds.size() ? cpuIds[i - 1] : i - 1;
                 cd.usagePercent = usage;
                 const QString freqPath = QString(
-                    "/sys/devices/system/cpu/cpu%1/cpufreq/scaling_cur_freq").arg(i - 1);
+                    "/sys/devices/system/cpu/cpu%1/cpufreq/scaling_cur_freq").arg(cd.coreId);
                 cd.freqKHz = readFileLong(freqPath, 0);
                 data.cores.append(cd);
             }
@@ -258,7 +261,7 @@ void SystemMonitorWorker::readCpuTemps(CpuData& data) {
     // "Core N" is a physical core, so every sibling thread gets the same reading
     QHash<QPair<int, int>, QVector<int>> siblings; // (package, core id) -> cpu index
     for (int i = 0; i < data.cores.size(); ++i) {
-        const QString topo = QString("/sys/devices/system/cpu/cpu%1/topology/").arg(i);
+        const QString topo = QString("/sys/devices/system/cpu/cpu%1/topology/").arg(data.cores[i].coreId);
         const int core = static_cast<int>(readFileLong(topo + "core_id", -1));
         const int pkg  = static_cast<int>(readFileLong(topo + "physical_package_id", 0));
         if (core >= 0) siblings[{pkg, core}].append(i);

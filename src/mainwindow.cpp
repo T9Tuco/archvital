@@ -99,7 +99,13 @@ void MainWindow::setupUI() {
     applySectionVisibility();
 
     // last open section is a nice little quality-of-life thing
-    const int lastSection = m_settings.value("window/lastSection", 0).toInt();
+    // stored by name, pages can be added without shifting it. the old numeric
+    // setting predates the connections page
+    int lastSection = m_settings.value("window/lastSection", 0).toInt();
+    if (lastSection >= AppSections::Connections) ++lastSection;
+    const QString lastPage = m_settings.value("window/lastPage").toString();
+    for (int i = 0; i < AppSections::Count; ++i)
+        if (lastPage == AppSections::kSections[i].key) lastSection = i;
     onSectionRequested(lastSection);
 }
 
@@ -109,7 +115,7 @@ void MainWindow::onSectionRequested(int id) {
     m_currentSection = id;
     m_sidebar->setActiveSection(id);
     m_stack->setCurrentIndex(id);
-    m_settings.setValue("window/lastSection", id);
+    m_settings.setValue("window/lastPage", AppSections::kSections[id].key);
 }
 
 // Ctrl+1..9 are the first nine sidebar entries, Ctrl+0 the tenth

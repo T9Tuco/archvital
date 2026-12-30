@@ -80,11 +80,11 @@ long long nowMs() {
     return ts.tv_sec * 1000LL + ts.tv_nsec / 1000000;
 }
 
-QString bar(const Options& o, const QString& label, double percent) {
-    const int filled = qBound(0, qRound(percent / 5.0), 20);
+QString bar(const Options& o, const QString& label, double percent, int cells) {
+    const int filled = qBound(0, qRound(percent * cells / 100.0), cells);
     const char* color = percent >= 90 ? "31" : percent >= 75 ? "33" : "32";
     return label.leftJustified(5) + '[' + paint(o, color, QString(filled, '|')) +
-           QString(20 - filled, ' ') + "] " + QString::number(percent, 'f', 1).rightJustified(5) + '%';
+           QString(cells - filled, ' ') + "] " + QString::number(percent, 'f', 1).rightJustified(5) + '%';
 }
 
 QStringList frame(const Options& o, const Snapshot& s, int width, int height) {
@@ -97,12 +97,14 @@ QStringList frame(const Options& o, const Snapshot& s, int width, int height) {
         .arg(s.system.hostname, Format::uptime(s.system.uptimeSeconds))
         .arg(s.system.loadAvg1, 0, 'f', 2).arg(s.system.loadAvg5, 0, 'f', 2)
         .arg(s.system.loadAvg15, 0, 'f', 2).arg(rows.size()).arg(o.sort)));
-    out << bar(o, "cpu", s.cpu.overallUsage) +
+    // shorter bars in narrow terminals, so these lines never wrap
+    const int cells = width > 0 ? qBound(0, width - 35, 20) : 20;
+    out << bar(o, "cpu", s.cpu.overallUsage, cells) +
            (s.cpu.packageTemp > 0 ? QString("  %1 C").arg(s.cpu.packageTemp, 0, 'f', 0) : QString());
-    out << bar(o, "mem", m.usagePercent) +
+    out << bar(o, "mem", m.usagePercent, cells) +
            QString("  %1 / %2").arg(Format::bytes(m.usedKB * 1024), Format::bytes(m.totalKB * 1024));
     if (m.swapTotalKB > 0)
-        out << bar(o, "swp", m.swapUsagePercent) +
+        out << bar(o, "swp", m.swapUsagePercent, cells) +
                QString("  %1 / %2").arg(Format::bytes(m.swapUsedKB * 1024), Format::bytes(m.swapTotalKB * 1024));
     out << QString();
 

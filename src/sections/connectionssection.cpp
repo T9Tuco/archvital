@@ -63,6 +63,14 @@ ConnectionsSection::ConnectionsSection(QWidget* parent) : QWidget(parent) {
 void ConnectionsSection::refresh() {
     const auto connections = readConnections();
     const int scroll = m_table->verticalScrollBar()->value();
+    // rows are rebuilt, so remember the selected socket by its endpoints
+    const auto rowKey = [this](int row) {
+        QString key;
+        for (int col : {0, 1, 2, 4})
+            key += m_table->item(row, col)->text() + '|';
+        return key;
+    };
+    const QString selected = m_table->currentRow() >= 0 ? rowKey(m_table->currentRow()) : QString();
     m_table->setSortingEnabled(false);
     m_table->setRowCount(0);
 
@@ -80,6 +88,8 @@ void ConnectionsSection::refresh() {
 
     m_table->setSortingEnabled(true);
     applyFilter();
+    for (int row = 0; !selected.isEmpty() && row < m_table->rowCount(); ++row)
+        if (rowKey(row) == selected) { m_table->selectRow(row); break; }
     m_table->verticalScrollBar()->setValue(scroll);
 }
 

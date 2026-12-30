@@ -260,9 +260,11 @@ bool wantsCli(int argc, char** argv) {
     if (argc < 2) return false;
     const char* a = argv[1];
     if (std::strcmp(a, "gui") == 0) return false;
-    // other single dash arguments such as -platform belong to Qt
-    return a[0] != '-' || std::strncmp(a, "--", 2) == 0 ||
-           std::strcmp(a, "-h") == 0 || std::strcmp(a, "-V") == 0;
+    // only Qt's own options open the window, everything else is for the cli
+    const char* name = a[0] == '-' && a[1] == '-' ? a + 1 : a;
+    for (const char* qt : {"-platform", "-style", "-stylesheet", "-geometry", "-display", "-session"})
+        if (std::strncmp(name, qt, std::strlen(qt)) == 0) return false;
+    return true;
 }
 
 int runCli(int argc, char** argv) {
