@@ -98,6 +98,7 @@ struct ProcessData {
     double memPercent{0.0};
     QString status;
     QString startTime;
+    long long startTicks{0}; // /proc/<pid>/stat field 22, identity and sort key
     bool isKernelThread{false};
     // -1 means "not available on this system" (no nethogs, no supported gpu),
     // 0 means "available but currently idle", kept distinct so the ui can grey one out

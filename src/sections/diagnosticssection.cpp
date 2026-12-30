@@ -79,8 +79,10 @@ DiagnosticsSection::DiagnosticsSection(QWidget* parent) : QWidget(parent) {
     connect(&mon, &SystemMonitor::processDataUpdated,
             this, &DiagnosticsSection::onProcessesUpdated);
 
-    // Auto-run on first data available
-    QTimer::singleShot(3000, this, &DiagnosticsSection::runDiagnostics);
+    // auto-run once per process, a theme change rebuilds this page
+    static bool autoRan = false;
+    if (!autoRan)
+        QTimer::singleShot(3000, this, [this]{ autoRan = true; runDiagnostics(); });
 }
 
 void DiagnosticsSection::onDiskUpdated(QVector<DiskPartitionData> p, QVector<DiskDeviceData>) {

@@ -907,6 +907,7 @@ void SystemMonitorWorker::readProcessData() {
         pd.memBytes       = memBytes;
         pd.memPercent     = memPct;
         pd.status         = state;
+        pd.startTicks     = starttime;
         pd.isKernelThread = isKernel;
 
         if (haveBoot) {
