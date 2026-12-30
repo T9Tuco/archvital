@@ -1,0 +1,7 @@
+* [home](Home.md)
+* [installation](Installation.md)
+* [gui](GUI.md)
+* [cli](CLI.md)
+* [terminal style](Terminal-Style.md)
+* [building](Building.md)
+* [troubleshooting](Troubleshooting.md)

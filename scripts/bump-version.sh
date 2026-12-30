@@ -1,5 +1,6 @@
 #!/bin/bash
 set -e
+cd "$(dirname "$0")/.."   # run from anywhere
 
 if [ -z "$1" ]; then
     echo "usage: ./bump-version.sh 1.2.0"
