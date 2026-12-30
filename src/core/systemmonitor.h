@@ -11,7 +11,14 @@
 class SystemMonitorWorker : public QObject {
     Q_OBJECT
 public:
-    explicit SystemMonitorWorker(QObject* parent = nullptr);
+    // what a poll reads. the gui wants everything, the cli only what it prints
+    enum Source {
+        Cpu = 1, Memory = 2, Gpu = 4, Disk = 8, Network = 16,
+        Processes = 32, System = 64, Nethogs = 128,
+        AllSources = 255
+    };
+
+    explicit SystemMonitorWorker(QObject* parent = nullptr, int sources = AllSources);
 
 public slots:
     void initialize();
@@ -49,6 +56,8 @@ private:
         long long rxBytes{0};
         long long txBytes{0};
     };
+
+    int m_sources{AllSources};
 
     // last cpu snapshot, needed so usage can be calculated as a delta
     QVector<RawCpuStat> m_prevCpuStats;
@@ -123,6 +132,8 @@ private:
     void detectGpu();
     void refreshIPAddresses();
     void startNethogs();
+    void dropNethogs();
+    void readCpuTemps(CpuData& data);
     void parseNethogsOutput();
     void readProcessGpuUsage(QHash<int, double>& gpuPct, QHash<int, long long>& gpuMemMB);
     QString uidToUsername(int uid);

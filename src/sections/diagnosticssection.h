@@ -5,6 +5,7 @@
 #include <QPushButton>
 #include <QLabel>
 #include "core/datastructs.h"
+#include "core/diagnostics.h"
 
 class DiagnosticsSection : public QWidget {
     Q_OBJECT
@@ -22,6 +23,9 @@ private:
     void addFinding(const DiagnosticFinding& f);
     void clearFindings();
     void finishDiagnostics();
+    void runCheck(const Diagnostics::Command& command,
+                  DiagnosticFinding (*evaluate)(bool, const QString&),
+                  DiagnosticFinding* result);
 
     QVBoxLayout* m_findingsLayout{nullptr};
     QWidget*     m_findingsContainer{nullptr};

@@ -2,6 +2,8 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QMap>
 #include <QTextStream>
 #include <QProcess>
 #include <QStringList>
@@ -52,7 +54,8 @@ QString SystemMonitorWorker::uidToUsername(int uid) {
 
 // one-time setup stuff lives here
 
-SystemMonitorWorker::SystemMonitorWorker(QObject* parent) : QObject(parent) {
+SystemMonitorWorker::SystemMonitorWorker(QObject* parent, int sources)
+    : QObject(parent), m_sources(sources) {
     m_clkTck = sysconf(_SC_CLK_TCK);
     if (m_clkTck <= 0) m_clkTck = 100;
 }
@@ -101,9 +104,9 @@ void SystemMonitorWorker::initialize() {
         if (m_physCores == 0) m_physCores = m_logCores;
         m_cpuInfoCached = true;
     }
-    detectGpu();
-    refreshIPAddresses();
-    startNethogs();
+    if (m_sources & (Gpu | Processes)) detectGpu();
+    if (m_sources & Network) refreshIPAddresses();
+    if (m_sources & Nethogs) startNethogs();
 }
 
 // quick GPU detective work
@@ -150,16 +153,16 @@ void SystemMonitorWorker::detectGpu() {
 // one poll, all sections fed
 
 void SystemMonitorWorker::poll() {
-    readCpuData();
-    readMemoryData();
-    readGpuData();
-    readDiskData();
-    readNetworkData();
-    readProcessData();
-    readSystemInfo();
+    if (m_sources & Cpu)       readCpuData();
+    if (m_sources & Memory)    readMemoryData();
+    if (m_sources & Gpu)       readGpuData();
+    if (m_sources & Disk)      readDiskData();
+    if (m_sources & Network)   readNetworkData();
+    if (m_sources & Processes) readProcessData();
+    if (m_sources & System)    readSystemInfo();
 
     // network addresses rarely change every tick, so we only refresh sometimes
-    if (monoNs() - m_lastIPRefreshNs > 30'000'000'000LL) {
+    if ((m_sources & Network) && monoNs() - m_lastIPRefreshNs > 30'000'000'000LL) {
         refreshIPAddresses();
     }
 }
@@ -229,42 +232,7 @@ void SystemMonitorWorker::readCpuData() {
         }
     }
 
-    // temps come from hwmon, assuming the kernel is in a helpful mood
-    {
-        const QDir hwmon("/sys/class/hwmon");
-        const auto entries = hwmon.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-        for (const QString& e : entries) {
-            const QString base = "/sys/class/hwmon/" + e;
-            const QString name = readFile(base + "/name");
-            if (name != "coretemp" && name != "k10temp") continue;
-            // package temp is the easy one, if the sensor labels behave
-            for (int ti = 1; ti <= 20; ti++) {
-                const QString lbl = readFile(
-                    QString("%1/temp%2_label").arg(base).arg(ti));
-                if (lbl.contains("Package", Qt::CaseInsensitive) ||
-                    lbl.contains("Tdie",    Qt::CaseInsensitive) ||
-                    lbl.contains("Tctl",    Qt::CaseInsensitive)) {
-                    long long raw = readFileLong(
-                        QString("%1/temp%2_input").arg(base).arg(ti), -1);
-                    if (raw > 0) { data.packageTemp = raw / 1000.0; break; }
-                }
-            }
-            // core temps are optional, so missing values are not a disaster
-            for (int ti = 1; ti <= 40; ti++) {
-                const QString lbl = readFile(
-                    QString("%1/temp%2_label").arg(base).arg(ti));
-                if (!lbl.startsWith("Core ")) continue;
-                bool ok = false;
-                int cid = lbl.mid(5).toInt(&ok);
-                if (!ok) continue;
-                long long raw = readFileLong(
-                    QString("%1/temp%2_input").arg(base).arg(ti), -1);
-                if (raw > 0 && cid < data.cores.size())
-                    data.cores[cid].tempCelsius = raw / 1000.0;
-            }
-            break;
-        }
-    }
+    readCpuTemps(data);
 
     // classic load average trio from /proc/loadavg
     {
@@ -282,6 +250,58 @@ void SystemMonitorWorker::readCpuData() {
 
     m_prevCpuStats = newStats;
     emit cpuDataReady(data);
+}
+
+// temps come from hwmon, assuming the kernel is in a helpful mood
+void SystemMonitorWorker::readCpuTemps(CpuData& data) {
+    // "Core N" is a physical core, so every sibling thread gets the same reading
+    QHash<QPair<int, int>, QVector<int>> siblings; // (package, core id) -> cpu index
+    for (int i = 0; i < data.cores.size(); ++i) {
+        const QString topo = QString("/sys/devices/system/cpu/cpu%1/topology/").arg(i);
+        const int core = static_cast<int>(readFileLong(topo + "core_id", -1));
+        const int pkg  = static_cast<int>(readFileLong(topo + "physical_package_id", 0));
+        if (core >= 0) siblings[{pkg, core}].append(i);
+    }
+
+    const QDir hwmon("/sys/class/hwmon");
+    const auto entries = hwmon.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QString& e : entries) {
+        const QString base = "/sys/class/hwmon/" + e;
+        const QString name = readFile(base + "/name");
+        if (name != "coretemp" && name != "k10temp") continue;
+
+        // core labels are sparse and can go well past temp40 on big chips
+        QMap<int, QString> labels; // sorted by sensor number
+        for (const QString& file : QDir(base).entryList(QStringList{"temp*_label"}, QDir::Files)) {
+            const int ti = file.mid(4, file.indexOf('_') - 4).toInt();
+            labels[ti] = readFile(base + "/" + file);
+        }
+
+        int package = 0;
+        for (const QString& lbl : std::as_const(labels))
+            if (lbl.startsWith("Package id ")) package = lbl.mid(11).toInt();
+
+        for (auto it = labels.constBegin(); it != labels.constEnd(); ++it) {
+            const QString& lbl = it.value();
+            const bool isPackage = lbl.contains("Package", Qt::CaseInsensitive) ||
+                                   lbl.contains("Tdie",    Qt::CaseInsensitive) ||
+                                   lbl.contains("Tctl",    Qt::CaseInsensitive);
+            const bool isCore = lbl.startsWith("Core ");
+            if (!isPackage && !isCore) continue;
+
+            const long long raw = readFileLong(QString("%1/temp%2_input").arg(base).arg(it.key()), -1);
+            if (raw <= 0) continue;
+            if (isPackage) {
+                if (data.packageTemp < 0) data.packageTemp = raw / 1000.0;
+                continue;
+            }
+            bool ok = false;
+            const int core = lbl.mid(5).toInt(&ok);
+            if (!ok) continue;
+            for (int cpu : siblings.value({package, core}))
+                data.cores[cpu].tempCelsius = raw / 1000.0;
+        }
+    }
 }
 
 // memory numbers are a little opinionated on Linux, so we try to be fair
@@ -500,6 +520,20 @@ void SystemMonitorWorker::readProcessGpuUsage(QHash<int, double>& gpuPct,
 
 // disk usage and io stats
 
+// /proc/mounts writes spaces, tabs and backslashes as octal escapes like \040
+static QString decodeMountField(const QString& field) {
+    QByteArray in = field.toLocal8Bit(), out;
+    for (int i = 0; i < in.size(); ++i) {
+        if (in[i] == '\\' && i + 3 < in.size()) {
+            bool ok = false;
+            const int c = in.mid(i + 1, 3).toInt(&ok, 8);
+            if (ok) { out += static_cast<char>(c); i += 3; continue; }
+        }
+        out += in[i];
+    }
+    return QString::fromLocal8Bit(out);
+}
+
 void SystemMonitorWorker::readDiskData() {
     static const QStringList SKIP_FS = {
         "tmpfs","devtmpfs","proc","sysfs","cgroup","cgroup2","devpts",
@@ -518,11 +552,11 @@ void SystemMonitorWorker::readDiskData() {
             const QStringList p = line.split(' ', Qt::SkipEmptyParts);
             if (p.size() < 3) continue;
             if (SKIP_FS.contains(p[2])) continue;
-            const QString mp = p[1];
+            const QString mp = decodeMountField(p[1]);
             struct statvfs sv{};
             if (statvfs(mp.toLocal8Bit().constData(), &sv) != 0) continue;
             DiskPartitionData d;
-            d.device     = p[0];
+            d.device     = decodeMountField(p[0]);
             d.mountPoint = mp;
             d.fsType     = p[2];
             d.totalBytes = static_cast<long long>(sv.f_blocks) * sv.f_frsize;
@@ -574,32 +608,18 @@ void SystemMonitorWorker::readDiskData() {
                 dd.readBytesPerSec  = std::max(0LL, dd.readBytesPerSec);
                 dd.writeBytesPerSec = std::max(0LL, dd.writeBytesPerSec);
             }
-            // nvme temps are a little scattered, so we try a couple routes
-            {
+            // only nvme exposes a drive temp here. hwmon "device" points at the
+            // controller (nvme0), which owns the block devices nvme0n*
+            if (name.startsWith("nvme")) {
                 const QDir hwmon("/sys/class/hwmon");
                 for (const QString& e : hwmon.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
                     const QString hBase = "/sys/class/hwmon/" + e;
-                    const QString hName = readFile(hBase + "/name");
-                    if (!hName.startsWith("nvme")) continue;
-                    // best case: this hwmon lines up with the current block device
-                    const QString devLink =
-                        QFile::symLinkTarget("/sys/block/" + name + "/device");
-                    if (QFile::symLinkTarget(hBase + "/device").contains(name) ||
-                        QFile(hBase + "/device").exists()) {
-                        long long t = readFileLong(hBase + "/temp1_input", -1);
-                        if (t > 0) dd.tempCelsius = t / 1000.0;
-                    }
+                    if (readFile(hBase + "/name") != "nvme") continue;
+                    const QString ctrl = QFileInfo(QFile::symLinkTarget(hBase + "/device")).fileName();
+                    if (ctrl.isEmpty() || !name.startsWith(ctrl + 'n')) continue;
+                    const long long t = readFileLong(hBase + "/temp1_input", -1);
+                    if (t > 0) dd.tempCelsius = t / 1000.0;
                     break;
-                }
-                // fallback: first nvme temp we find wins, which is still better than blank
-                if (dd.tempCelsius < 0 && name.startsWith("nvme")) {
-                    for (const QString& e : hwmon.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-                        const QString hBase = "/sys/class/hwmon/" + e;
-                        if (readFile(hBase + "/name").startsWith("nvme")) {
-                            long long t = readFileLong(hBase + "/temp1_input", -1);
-                            if (t > 0) { dd.tempCelsius = t / 1000.0; break; }
-                        }
-                    }
                 }
             }
             devices.append(dd);
@@ -631,8 +651,8 @@ void SystemMonitorWorker::refreshIPAddresses() {
     for (const QString& line : out.split('\n')) {
         auto m = ifaceRe.match(line);
         if (m.hasMatch()) {
-            currentIface = m.captured(1);
-            if (currentIface.endsWith('@')) currentIface.chop(1);
+            // veth and vlan links show up as "name@peer"
+            currentIface = m.captured(1).section('@', 0, 0);
             continue;
         }
         auto m2 = inetRe.match(line);
@@ -654,13 +674,19 @@ void SystemMonitorWorker::startNethogs() {
     m_nethogsProc = new QProcess(this);
     connect(m_nethogsProc, &QProcess::readyReadStandardOutput,
             this, &SystemMonitorWorker::parseNethogsOutput);
-    connect(m_nethogsProc, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) {
-        // binary missing, no permission, whatever. leave the rates per process unavailable
-        m_nethogsProc->deleteLater();
-        m_nethogsProc = nullptr;
-    });
+    // binary missing, no permission, or it just quit: rates go back to unavailable
+    connect(m_nethogsProc, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) { dropNethogs(); });
+    connect(m_nethogsProc, &QProcess::finished, this, [this] { dropNethogs(); });
     // -t: tracemode (plain lines instead of ncurses), -d: refresh seconds
     m_nethogsProc->start("nethogs", {"-t", "-d", "2"});
+}
+
+void SystemMonitorWorker::dropNethogs() {
+    m_pidNetRatesKBps.clear();
+    m_nethogsLineBuf.clear();
+    if (!m_nethogsProc) return;
+    m_nethogsProc->deleteLater();
+    m_nethogsProc = nullptr;
 }
 
 void SystemMonitorWorker::parseNethogsOutput() {
@@ -860,13 +886,8 @@ void SystemMonitorWorker::readProcessData() {
             }
         }
 
-        // empty cmdline is a decent tell for kernel threads
-        bool isKernel = false;
-        {
-            QFile cl("/proc/" + e + "/cmdline");
-            if (cl.open(QIODevice::ReadOnly))
-                isKernel = cl.read(1).isEmpty();
-        }
+        // PF_KTHREAD from the stat flags field. an empty cmdline would also hide zombies
+        const bool isKernel = rest[6].toULongLong() & 0x00200000;
 
         ProcessData pd;
         pd.pid            = pidVal;

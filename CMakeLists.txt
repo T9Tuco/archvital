@@ -12,6 +12,14 @@ set(SOURCES
     src/main.cpp
     src/mainwindow.cpp
     src/core/systemmonitor.cpp
+    src/core/connections.cpp
+    src/core/diagnostics.cpp
+    src/core/processdetails.cpp
+    src/core/sampler.cpp
+    src/cli/cli.cpp
+    src/cli/commands.cpp
+    src/cli/output.cpp
+    src/cli/top.cpp
     src/ui/sidebar.cpp
     src/ui/sparkline.cpp
     src/ui/toastwidget.cpp
@@ -38,6 +46,10 @@ target_link_libraries(archvital PRIVATE Qt6::Widgets Qt6::Core Qt6::Network)
 target_compile_definitions(archvital PRIVATE APP_VERSION="${PROJECT_VERSION}")
 
 target_compile_options(archvital PRIVATE -Wall -Wextra -Wpedantic)
+
+enable_testing()
+add_test(NAME cli_smoke
+         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_smoke.sh $<TARGET_FILE:archvital> ${PROJECT_VERSION})
 
 install(TARGETS archvital RUNTIME DESTINATION bin)
 install(FILES archvital.desktop DESTINATION share/applications)

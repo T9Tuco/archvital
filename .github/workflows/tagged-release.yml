@@ -26,6 +26,9 @@ jobs:
       - name: Build
         run: cmake --build build --parallel $(nproc)
 
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
       - name: Package
         run: |
           mkdir -p dist

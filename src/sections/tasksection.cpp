@@ -21,6 +21,7 @@
 #include "ui/toastmanager.h"
 #include "ui/processdialog.h"
 #include "core/processidentity.h"
+#include "core/format.h"
 
 // ── ProcessTableModel ─────────────────────────────────────────────────────────
 
@@ -28,13 +29,6 @@ ProcessTableModel::ProcessTableModel(QObject* parent) : QAbstractTableModel(pare
 
 int ProcessTableModel::rowCount(const QModelIndex&)    const { return m_procs.size(); }
 int ProcessTableModel::columnCount(const QModelIndex&) const { return Col::COUNT; }
-
-static QString fmtRate(long long bytesPerSec) {
-    if (bytesPerSec < 0) return "—";
-    if (bytesPerSec < 1024) return QString("%1 B/s").arg(bytesPerSec);
-    if (bytesPerSec < 1024 * 1024) return QString::number(bytesPerSec / 1024.0, 'f', 1) + " KB/s";
-    return QString::number(bytesPerSec / 1024.0 / 1024.0, 'f', 1) + " MB/s";
-}
 
 QString ProcessTableModel::colText(const ProcessData& p, int col) {
     switch (col) {
@@ -46,7 +40,7 @@ QString ProcessTableModel::colText(const ProcessData& p, int col) {
         case MemPct:  return QString::number(p.memPercent, 'f', 1);
         case NetIO:
             if (p.netDownBytesPerSec < 0) return "—";
-            return "↓" + fmtRate(p.netDownBytesPerSec) + " ↑" + fmtRate(p.netUpBytesPerSec);
+            return "↓" + Format::rate(p.netDownBytesPerSec) + " ↑" + Format::rate(p.netUpBytesPerSec);
         case GpuPct:  return p.gpuUsagePercent < 0 ? "—" : QString::number(p.gpuUsagePercent, 'f', 1);
         case Status:  return p.status;
         case Started: return p.startTime;

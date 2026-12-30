@@ -9,20 +9,9 @@
 #include <QGuiApplication>
 #include <QClipboard>
 #include <QTextEdit>
-#include <QFile>
-#include <QTextStream>
-#include <QRegularExpression>
 #include "core/systemmonitor.h"
 #include "ui/stylesheet.h"
 #include "ui/toastmanager.h"
-
-namespace {
-struct Check {
-    DiagnosticFinding::Severity sev;
-    QString title;
-    QString details;
-};
-} // namespace
 
 DiagnosticsSection::DiagnosticsSection(QWidget* parent) : QWidget(parent) {
     auto* outer = new QVBoxLayout(this);
@@ -181,53 +170,27 @@ void DiagnosticsSection::runDiagnostics() {
 
     m_pendingAsyncChecks = 2;
 
-    // ── 1. Systemd failed units (async, must not block the ui thread) ────
-    auto* systemdProc = new QProcess(this);
-    connect(systemdProc, &QProcess::finished, this, [this, systemdProc](int, QProcess::ExitStatus) {
-        const QString out = QString::fromLocal8Bit(systemdProc->readAllStandardOutput()).trimmed();
-        if (systemdProc->exitCode() == 0 && !out.isEmpty() && !out.startsWith("0 loaded")) {
-            m_systemdFinding = {DiagnosticFinding::Severity::Error,
-                "Failed Systemd Units", out.left(400)};
-        } else {
-            m_systemdFinding = {DiagnosticFinding::Severity::OK,
-                "Systemd: All units healthy", {}};
-        }
-        systemdProc->deleteLater();
-        if (--m_pendingAsyncChecks == 0) finishDiagnostics();
-    });
-    connect(systemdProc, &QProcess::errorOccurred, this, [this, systemdProc](QProcess::ProcessError err) {
-        if (err != QProcess::FailedToStart) return; // crashed etc still emits finished()
-        m_systemdFinding = {DiagnosticFinding::Severity::OK,
-            "Systemd: All units healthy", {}};
-        systemdProc->deleteLater();
-        if (--m_pendingAsyncChecks == 0) finishDiagnostics();
-    });
-    systemdProc->start("systemctl", {"--failed", "--no-pager", "--plain"});
+    // both are async, the ui thread must not block on them
+    runCheck(Diagnostics::systemdCommand(), &Diagnostics::systemdFinding, &m_systemdFinding);
+    runCheck(Diagnostics::journalCommand(), &Diagnostics::journalFinding, &m_journalFinding);
+}
 
-    // ── 2. Critical journal errors (async) ──────────────────────────────────
-    auto* journalProc = new QProcess(this);
-    connect(journalProc, &QProcess::finished, this, [this, journalProc](int, QProcess::ExitStatus) {
-        const QString out = QString::fromLocal8Bit(journalProc->readAllStandardOutput()).trimmed();
-        const QStringList lines = out.split('\n', Qt::SkipEmptyParts);
-        if (lines.size() > 1) {
-            m_journalFinding = {DiagnosticFinding::Severity::Warning,
-                QString("%1 critical journal error(s) since boot").arg(lines.size() - 1),
-                lines.mid(1, 5).join('\n')};
-        } else {
-            m_journalFinding = {DiagnosticFinding::Severity::OK,
-                "Journal: No critical errors since boot", {}};
-        }
-        journalProc->deleteLater();
+void DiagnosticsSection::runCheck(const Diagnostics::Command& command,
+                                  DiagnosticFinding (*evaluate)(bool, const QString&),
+                                  DiagnosticFinding* result) {
+    auto* proc = new QProcess(this);
+    const auto done = [this, proc, evaluate, result](bool ok) {
+        *result = evaluate(ok, QString::fromLocal8Bit(proc->readAllStandardOutput()));
+        proc->deleteLater();
         if (--m_pendingAsyncChecks == 0) finishDiagnostics();
+    };
+    connect(proc, &QProcess::finished, this, [done](int code, QProcess::ExitStatus status) {
+        done(status == QProcess::NormalExit && code == 0);
     });
-    connect(journalProc, &QProcess::errorOccurred, this, [this, journalProc](QProcess::ProcessError err) {
-        if (err != QProcess::FailedToStart) return;
-        m_journalFinding = {DiagnosticFinding::Severity::OK,
-            "Journal: No critical errors since boot", {}};
-        journalProc->deleteLater();
-        if (--m_pendingAsyncChecks == 0) finishDiagnostics();
+    connect(proc, &QProcess::errorOccurred, this, [done](QProcess::ProcessError err) {
+        if (err == QProcess::FailedToStart) done(false); // crashed etc still emits finished()
     });
-    journalProc->start("journalctl", {"-p", "2", "-b", "--no-pager", "-n", "20"});
+    proc->start(command.program, command.args);
 }
 
 void DiagnosticsSection::finishDiagnostics() {
@@ -236,88 +199,8 @@ void DiagnosticsSection::finishDiagnostics() {
     m_reportText += "Generated: " + m_runTimestamp + "\n";
     m_reportText += QString(40, '=') + "\n\n";
 
-    QVector<DiagnosticFinding> findings;
-    findings.append(m_systemdFinding);
-    findings.append(m_journalFinding);
-
-    // ── 3. CPU temperatures ───────────────────────────────────────────────
-    if (m_cpuData.packageTemp > 0) {
-        if (m_cpuData.packageTemp >= 95) {
-            findings.append({DiagnosticFinding::Severity::Error,
-                QString("CPU temp critical: %1°C").arg(m_cpuData.packageTemp, 0,'f',1),
-                "Consider improving cooling immediately."});
-        } else if (m_cpuData.packageTemp >= 80) {
-            findings.append({DiagnosticFinding::Severity::Warning,
-                QString("CPU temp high: %1°C").arg(m_cpuData.packageTemp, 0,'f',1),
-                "System is running hot — check thermal paste and airflow."});
-        } else {
-            findings.append({DiagnosticFinding::Severity::OK,
-                QString("CPU temp normal: %1°C").arg(m_cpuData.packageTemp, 0,'f',1), {}});
-        }
-    }
-
-    // ── 4. Disk usage ─────────────────────────────────────────────────────
-    bool diskOk = true;
-    for (const auto& part : m_diskParts) {
-        if (part.usagePercent >= 85) {
-            findings.append({DiagnosticFinding::Severity::Warning,
-                QString("Disk usage high: %1 (%2%)")
-                    .arg(part.mountPoint).arg(part.usagePercent, 0,'f',1),
-                QString("Used: %1 / %2")
-                    .arg(part.usedBytes / 1024/1024/1024)
-                    .arg(part.totalBytes / 1024/1024/1024) + " GB"});
-            diskOk = false;
-        }
-    }
-    if (diskOk && !m_diskParts.isEmpty())
-        findings.append({DiagnosticFinding::Severity::OK, "Disk usage: All filesystems OK", {}});
-
-    // ── 5. Zombie processes ───────────────────────────────────────────────
-    QStringList zombies;
-    for (const auto& p : m_procs)
-        if (p.status == "Z")
-            zombies.append(QString("%1 [%2]").arg(p.name).arg(p.pid));
-    if (!zombies.isEmpty()) {
-        findings.append({DiagnosticFinding::Severity::Warning,
-            QString("%1 zombie process(es) detected").arg(zombies.size()),
-            zombies.join(", ")});
-    } else {
-        findings.append({DiagnosticFinding::Severity::OK, "No zombie processes", {}});
-    }
-
-    // ── 6. Long uptime ────────────────────────────────────────────────────
-    if (m_cpuData.loadAvg1 >= 0) {
-        double uptimeSec = 0.0;
-        QFile upf("/proc/uptime");
-        if (upf.open(QIODevice::ReadOnly | QIODevice::Text))
-            uptimeSec = QString::fromLocal8Bit(upf.readAll()).split(' ').first().toDouble();
-        if (uptimeSec > 30 * 86400) {
-            findings.append({DiagnosticFinding::Severity::Warning,
-                QString("System uptime > 30 days (%1 days)")
-                    .arg(static_cast<int>(uptimeSec / 86400)),
-                "Consider rebooting to apply pending kernel updates."});
-        }
-    }
-
-    // ── 7. Swap ───────────────────────────────────────────────────────────
-    // (Checked via /proc/meminfo in memory data — approximate here)
-    {
-        QFile f("/proc/meminfo");
-        if (f.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            long long swapTotal = 0;
-            QTextStream ts(&f);
-            while (!ts.atEnd()) {
-                const QString line = ts.readLine();
-                if (line.startsWith("SwapTotal:")) {
-                    const QStringList sp = line.split(QRegularExpression(R"(\s+)"));
-                    if (sp.size() > 1) swapTotal = sp[1].toLongLong();
-                }
-            }
-            if (swapTotal == 0)
-                findings.append({DiagnosticFinding::Severity::Info,
-                    "No swap configured", "System has no swap space."});
-        }
-    }
+    QVector<DiagnosticFinding> findings{m_systemdFinding, m_journalFinding};
+    findings += Diagnostics::localFindings(m_cpuData, m_diskParts, m_procs);
 
     // ── Display findings ──────────────────────────────────────────────────
     for (const auto& f : findings) {
