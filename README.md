@@ -1,226 +1,212 @@
+<p align="center"><img src="docs/screenshots/banner.png" alt="archvital" width="720"></p>
+
 # archvital
 
-[![GitHub Release](https://img.shields.io/github/v/release/T9Tuco/archvital?label=latest%20release&color=4f8ef7)](https://github.com/T9Tuco/archvital/releases/latest)
-[![AUR Version](https://img.shields.io/aur/version/archvital?label=AUR%20stable&color=4f8ef7)](https://aur.archlinux.org/packages/archvital)
-[![AUR Version](https://img.shields.io/aur/version/archvital-git?label=AUR%20git&color=6ea8fe)](https://aur.archlinux.org/packages/archvital-git)
+A system monitor and task manager for Linux, built with C++20 and Qt6. One binary: a window for your desktop and a command line for ssh and the tty.
 
-hi, i'm tuco. this is archvital, a system monitor for linux, window and command line, that i built because i wanted something between "ancient terminal table" and "visual cockpit with forty gauges".
+[Install](#install) · [Quick start](#quick-start) · [Command line](#command-line) · [Screenshots](#screenshots) · [Troubleshooting](#troubleshooting) · [Wiki](docs/wiki/Home.md) · [Report a bug](https://github.com/T9Tuco/archvital/issues)
 
-if you're here, you're probably one of these:
+[![Release](https://img.shields.io/github/v/release/T9Tuco/archvital?label=release)](https://github.com/T9Tuco/archvital/releases/latest)
+[![Build](https://github.com/T9Tuco/archvital/actions/workflows/release.yml/badge.svg)](https://github.com/T9Tuco/archvital/actions/workflows/release.yml)
+[![AUR](https://img.shields.io/aur/version/archvital?label=AUR)](https://aur.archlinux.org/packages/archvital)
+[![AUR git](https://img.shields.io/aur/version/archvital-git?label=AUR%20git)](https://aur.archlinux.org/packages/archvital-git)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-* an arch user deciding if this replaces btop/htop or just sits next to them
-* someone who found it on aur and wants to see the source before installing
-* a recruiter trying to figure out if i'm serious (im not)
-* me, checking if the latest release actually builds
+<p align="center"><img src="docs/screenshots/overview.png" alt="overview page in terminal style" width="800"></p>
 
-## what is this place?
+It reads straight from `/proc` and `/sys`, so there is no daemon, no database and no monitoring framework underneath.
 
-it's a qt6/c++20 app that watches your machine and tries to stay calm about it. just the numbers you actually look at:
+> [!NOTE]
+> The command line, the connections page, the terminal style and the newer task manager features are on `main`. You get them with the one liner or `archvital-git`. The tagged release 1.4.1 does not have them yet.
 
-* `overview` for the important stuff at a glance
-* dedicated pages for `cpu` (with per core graphs behind the `Graphs` button), `memory`, `gpu`, `disks` and `network`
-* `connections` lists open tcp and udp sockets and who owns them
-* `tasks` is the task manager: filter, tree view, details on double click, terminate, kill, end a whole tree, renice. per process network and gpu columns too
-* `diagnostics` runs a few health checks (failed systemd units, journal errors, temps, disks, swap, zombies, uptime) and gives you a report to copy
-* `settings` for colors, visible sections and the terminal style switch
-* the same numbers [in your shell](#command-line), no display needed
+## Features
 
-`ctrl+1` to `ctrl+9` and `ctrl+0` jump between the ten pages. everything else about the window is in the [gui wiki page](docs/wiki/GUI.md).
+- **Ten pages:** overview, CPU, memory, GPU, disks, network, connections, tasks, diagnostics, settings
+- **Task manager:** filter, tree view, process details, terminate, kill, suspend, renice, end a whole process tree
+- **Safe signals:** the process start time is checked first, so a reused PID is never hit
+- **Command line:** the same data in your shell, with `--json` for scripts and a live `top` view
+- **Diagnostics:** failed systemd units, journal errors, temperatures, disks, swap, zombies and uptime in one report
+- **Two looks:** rounded classic style, or a monospace terminal style that fits next to a tiling window manager
 
-the command line, the connections page and the newer task manager stuff are on `main` (and so in the one liner and `archvital-git`), not in the tagged release yet.
+## Install
 
-## command line
+**Requirements:** x86_64 Linux with `qt6-base`. It is built for and tested on Arch.
 
-```bash
-archvital overview            # the whole machine on one screen
-archvital ps -s mem -n 10     # ten biggest memory users
-archvital process 1234        # details, plus an identity like PID:STARTTICKS
-archvital kill 1234:5678      # only hits that exact process, not a reused pid
-archvital connections -l      # what's listening
-archvital top                 # live view, q quits
-archvital diagnostics --json  # for scripts
-```
+Copy, paste, done:
 
-`archvital` on its own (or `archvital gui`) still opens the window. every command, flag and exit code is in the [cli wiki page](docs/wiki/CLI.md).
-
-## terminal style
-
-flip `settings -> appearance -> terminal style` and the whole app turns into something that fits next to dwm: monospace, square corners, segmented bars. it applies instantly, and both looks keep their own colors. more in the [terminal style wiki page](docs/wiki/Terminal-Style.md).
-
-it's on `main` and in `archvital-git`. the tagged release doesn't have it yet.
-
-### boot screen
-<img src="docs/screenshots/boot.png" alt="boot screen with a segmented loading bar" width="700">
-
-shown on startup in terminal style. any key or click skips it.
-
-### overview
-<img src="docs/screenshots/overview.png" alt="overview page in terminal style" width="700">
-
-cpu, memory, gpu, disk, network, uptime and load on one screen, with host and kernel on top.
-
-### cpu
-<img src="docs/screenshots/cpu.png" alt="cpu page with per core bars" width="700">
-
-total load, package temperature and history, then usage, clock and temperature per core.
-
-### memory
-<img src="docs/screenshots/memory.png" alt="memory page with top consumers" width="700">
-
-ram and swap with history, and the processes eating most of it.
-
-### settings
-<img src="docs/screenshots/settings.png" alt="settings page with the terminal style switch" width="700">
-
-the style switch, plus accent and surface colors.
-
-## classic style
-
-the default. rounded cards and a cyan accent.
-
-<img src="docs/screenshots/classic.png" alt="classic style overview" width="700">
-
-## docs
-
-the longer version of everything lives in the [wiki](docs/wiki/Home.md):
-
-* [installation](docs/wiki/Installation.md)
-* [gui](docs/wiki/GUI.md)
-* [cli](docs/wiki/CLI.md)
-* [terminal style](docs/wiki/Terminal-Style.md)
-* [building](docs/wiki/Building.md)
-* [troubleshooting](docs/wiki/Troubleshooting.md)
-
-## tech stack
-
-* `c++20` for the actual work
-* `qt6` for the ui and the worker thread that polls everything
-* plain `/proc`, `/sys`, and a couple of optional helper binaries (`nvidia-smi`, `nethogs`) instead of some heavy monitoring framework
-* `cmake` to build it
-
-## how to run it
-
-the fastest way, if you just want to see it running:
-
-```bash
-cmake -B build
-cmake --build build
-./build/archvital
-```
-
-if you already have a `build/` folder, this is usually enough:
-
-```bash
-cmake --build build
-./build/archvital
-```
-
-### actually installing it
-
-one liner, downloads the latest build of `main` (x86_64), installs the binary, registers the desktop entry and icon. it asks for `sudo`:
-
-```bash
+```sh
 curl -fsSL https://raw.githubusercontent.com/T9Tuco/archvital/main/install.sh | bash
 ```
 
-the same command works for updates. if a newer version is out, the app shows `↑` next to the version number in the bottom left of the sidebar, click it and the command is right there.
+The script downloads the latest build of `main` and uses `sudo` to install the binary, the desktop entry and the icon. It does not install dependencies. You can [read it first](install.sh).
 
-on arch, there's aur packages instead:
+On Arch you can use the AUR instead:
 
-```bash
-yay -S archvital      # stable release
-yay -S archvital-git  # latest commit
+```sh
+yay -S archvital        # newest tagged release
+yay -S archvital-git    # latest commit on main
 ```
 
-both install the binary, desktop entry, and icon. stable tracks tagged releases, git builds whatever is currently on `main`.
+<details>
+<summary><b>Build from source</b></summary>
 
-or build and install it yourself:
+Needs `cmake` 3.20 or newer and a C++20 compiler.
 
-```bash
+```sh
+sudo pacman -S --needed git qt6-base cmake gcc make
+git clone https://github.com/T9Tuco/archvital.git
+cd archvital
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build --parallel
 sudo cmake --install build
 ```
 
-### uninstalling
+</details>
 
-if you went the one liner route:
+<details>
+<summary><b>Update and uninstall</b></summary>
 
-```bash
-sudo rm /usr/local/bin/archvital
-sudo rm /usr/share/applications/archvital.desktop
-sudo rm /usr/share/pixmaps/archvital.svg
+Update by running the one liner again, or through your AUR helper.
+
+```sh
+# installed with the one liner
+sudo rm /usr/local/bin/archvital /usr/share/applications/archvital.desktop /usr/share/pixmaps/archvital.svg
+
+# installed from the AUR
+yay -R archvital    # or archvital-git
 ```
 
-if you ran `cmake --install` yourself with the `/usr` prefix from above, the binary is `/usr/bin/archvital` instead.
+Settings stay in `~/.config/archvital/`.
 
-if you went through aur:
+</details>
 
-```bash
-yay -R archvital
-# or
-yay -R archvital-git
+Optional packages:
+
+| Package | Adds |
+|---|---|
+| `nethogs` | network usage per process in the window ([setup](docs/wiki/Troubleshooting.md)) |
+| `nvidia-utils` | NVIDIA GPU readings through `nvidia-smi` |
+| `ttf-jetbrains-mono-nerd` | the font of the terminal style |
+
+## Quick start
+
+```sh
+archvital              # open the window
+archvital overview     # or read the machine from your shell
 ```
 
-## requirements
+| Key | Does |
+|---|---|
+| `Ctrl+1` … `Ctrl+9`, `Ctrl+0` | jump to a page |
+| `Enter` | process details |
+| `Del` | terminate (SIGTERM) |
+| `Shift+Del` | kill (SIGKILL) |
+| `Ctrl+F` | filter the process list |
+| `Space` | pause the process list |
 
-you'll mainly need:
+Killing asks for confirmation in the window. Right click a process for everything else.
 
-* linux
-* `qt6`
-* `cmake`
-* a c++ compiler with `c++20` support
+## Command line
 
-on arch that's roughly:
+```text
+$ archvital overview
+Host:    lunix
+Kernel:  6.18.68-1-lts
+Uptime:  8h 31m
+Load:    1.57 1.17 1.25
+CPU:     6.9%  33.0 C  (12th Gen Intel(R) Core(TM) i5-12400F)
+Memory:  8.1 GiB / 31.2 GiB  (26.0%)
+Swap:    none
+GPU:     amdgpu  57.0 C
+Network: down 9.2 KiB/s  up 2.6 KiB/s
+Disk /:  447.2 GiB / 937.3 GiB  (50.0%)
+```
 
-* `qt6-base`
-* `cmake`
-* `gcc` or `clang`
+| Command | Shows |
+|---|---|
+| `overview` | system summary |
+| `cpu`, `mem`, `gpu`, `disk`, `net` | one subsystem in detail |
+| `connections` | open TCP and UDP sockets (`-l` for listening only) |
+| `ps` | process list, sortable and filterable, `-t` for a tree |
+| `process <pid>` | one process, including its `PID:STARTTICKS` identity |
+| `kill <pid[:ticks]>` | send a signal, **without** asking first |
+| `diagnostics` | health checks |
+| `top` | live view, `q` quits |
 
-optional:
+```sh
+archvital ps -s mem -n 10                       # ten biggest memory users
+archvital ps --json -n 5 | jq -r '.data[].name' # use it in scripts
+```
 
-* `nethogs`, for the per process network column in the window (needs packet capture rights, usually fine without root since the arch package sets the capabilities)
-* `nvidia-smi`, for nvidia gpus
-* `ttf-jetbrains-mono-nerd`, the font for terminal style
+Exit status: `0` ok, `1` error, `2` usage, `3` no such process, `4` not permitted. All options are in the [CLI reference](docs/wiki/CLI.md).
 
-per process gpu usage works on amdgpu and i915. on nvidia there's no percentage per process.
+## Screenshots
 
-## what's in here
+Terminal style, switched on under `settings → appearance`. It applies instantly.
 
-* [`src/core`](./src/core) handles system data collection and the shared data structs
-* [`src/cli`](./src/cli) is the command line side
-* [`src/sections`](./src/sections) has the actual app pages
-* [`src/ui`](./src/ui) has reusable bits like the sidebar, cards, sparklines, and bars
-* [`src/mainwindow.cpp`](./src/mainwindow.cpp) wires it all together
+| CPU | Memory |
+|---|---|
+| ![cpu page with per core bars](docs/screenshots/cpu.png) | ![memory page with top consumers](docs/screenshots/memory.png) |
+| **Tasks** | **Settings** |
+| ![task manager filtered for systemd](docs/screenshots/tasks.png) | ![settings page with style switch and colors](docs/screenshots/settings.png) |
 
-## settings and persistence
+<details>
+<summary><b>Boot screen and classic style</b></summary>
 
-archvital remembers a few things so it feels like a normal desktop app instead of a goldfish:
+The terminal style starts with a short boot screen. Any key or click skips it.
 
-* window geometry
-* collapsed sidebar state
-* last opened section
-* selected theme colors, per style
-* whether terminal style is on
-* which sections are shown or hidden
+![boot screen with a segmented loading bar](docs/screenshots/boot.png)
 
-all through `qsettings`.
+Classic style is the default:
 
-## current status
+![classic style overview](docs/screenshots/classic.png)
 
-it's usable and feels pretty solid day to day, but still actively evolving. if you spot rough edges, weird readings, or ui stuff that feels off, that's useful feedback, not nitpicking.
+</details>
 
-## contributing
+## Troubleshooting
 
-sure, if something's broken or missing:
+| Problem | Try |
+|---|---|
+| `archvital cpu` opens the window | your build predates the command line. Check `which -a archvital` and reinstall |
+| "no display found" | you are on ssh or a tty, use the [commands](#command-line) |
+| network column shows `—` | install `nethogs` and give it capture rights, see [troubleshooting](docs/wiki/Troubleshooting.md) |
+| GPU shows nothing | supported are amdgpu, i915 and NVIDIA with `nvidia-smi` |
+| "not permitted" on kill or renice | the process belongs to someone else, or you are raising its priority. Both need root |
+| owner of a socket is `-` | it belongs to another user, only root can see it |
 
-1. clone the repo
-2. make a branch
-3. build it, test your change
-4. open a pull request
+More in the [troubleshooting page](docs/wiki/Troubleshooting.md).
 
-small, focused changes are the easiest to review and the easiest to merge.
+## How it works
 
-## license
+A worker thread samples the kernel interfaces and hands the results to the pages. The command line uses the same collection code, so both show the same numbers. Signals go through `pidfd`, after comparing the process start time.
 
-mit. do what you want.
+| Path | Role |
+|---|---|
+| [`src/core`](src/core) | data collection, shared by window and command line |
+| [`src/cli`](src/cli) | commands, output, `top` |
+| [`src/sections`](src/sections) | the pages |
+| [`src/ui`](src/ui) | sidebar, cards, graphs, dialogs |
+| [`tests`](tests) | command line smoke test |
+
+```sh
+ctest --test-dir build --output-on-failure
+```
+
+## Documentation
+
+| Page | Contents |
+|---|---|
+| [Installation](docs/wiki/Installation.md) | every way to install, update and remove |
+| [GUI](docs/wiki/GUI.md) | pages, keys, warnings, settings |
+| [CLI](docs/wiki/CLI.md) | every command, option and exit code |
+| [Terminal style](docs/wiki/Terminal-Style.md) | the second look |
+| [Building](docs/wiki/Building.md) | build, test, releases |
+| [Troubleshooting](docs/wiki/Troubleshooting.md) | common problems |
+
+## Contributing
+
+Bug reports and small, focused pull requests are welcome. Include your version (`archvital --version`), distribution and GPU driver, and remove hostnames or addresses from anything you paste.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
