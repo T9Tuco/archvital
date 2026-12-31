@@ -39,7 +39,7 @@ ToastWidget::ToastWidget(const QString& message, ToastType type, QWidget* parent
 
     m_label = new QLabel(message, this);
     m_label->setStyleSheet(Style::skin("color: #e0e0e0; font-size: 13px; background: transparent;"));
-    m_label->setWordWrap(false);
+    m_label->setWordWrap(true);
     layout->addWidget(m_label, 1);
 
     // Slide-in animation

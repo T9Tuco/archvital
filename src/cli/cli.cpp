@@ -202,6 +202,7 @@ int run(const QStringList& args) {
         return usageError("unknown command: " + topic);
     }
     if (version || word == "version") {
+        if (word == "version" && !positional.isEmpty()) return usageError("version takes no arguments");
         if (o.json) printJson("version", QJsonObject{{"version", APP_VERSION}});
         else print("archvital " APP_VERSION);
         return Ok;

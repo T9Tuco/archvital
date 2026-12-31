@@ -7,14 +7,11 @@
 #include <QFrame>
 #include <QHeaderView>
 #include <algorithm>
+#include "core/format.h"
 #include "core/systemmonitor.h"
 #include "ui/stylesheet.h"
 
-static QString fmtKB(long long kb) {
-    if (kb < 1024)       return QString("%1 KB").arg(kb);
-    if (kb < 1024*1024)  return QString("%1 MB").arg(kb / 1024);
-    return QString("%1 GB").arg(kb / 1024 / 1024);
-}
+static QString fmtKB(long long kb) { return Format::bytes(kb * 1024); }
 
 static QLabel* field(const QString& text, QWidget* parent) {
     auto* l = new QLabel(text, parent);

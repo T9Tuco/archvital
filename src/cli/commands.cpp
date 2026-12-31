@@ -402,14 +402,17 @@ int cmdProcesses(const Options& o) {
 
 int cmdProcess(const Options& o) {
     bool ok = false;
-    const int pid = o.args.value(0).toInt(&ok);
+    // also takes the PID:STARTTICKS token this command prints
+    const QString target = o.args.value(0);
+    const int pid = target.section(':', 0, 0).toInt(&ok);
+    const QByteArray wanted = target.section(':', 1).toLatin1();
     if (o.args.size() != 1 || !ok || pid <= 0) {
         printError("usage: archvital process <pid>");
         return Usage;
     }
     const QString gone = QString("no such process: %1").arg(pid);
     const QByteArray ticks = processStartTicks(pid);
-    if (ticks.isEmpty()) { printError(gone); return NoProcess; }
+    if (ticks.isEmpty() || (!wanted.isEmpty() && ticks != wanted)) { printError(gone); return NoProcess; }
 
     Sampler sampler(W::Processes);
     const Snapshot& s = sampler.sample(o.interval);

@@ -2,6 +2,8 @@
 #include <QFont>
 #include <QFontDatabase>
 #include <QSettings>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "mainwindow.h"
@@ -14,8 +16,19 @@ int main(int argc, char* argv[]) {
     if (wantsCli(argc, argv))
         return runCli(argc, argv);
     if (argc > 1 && std::strcmp(argv[1], "gui") == 0) {
+        if (argc > 2 && (std::strcmp(argv[2], "-h") == 0 || std::strcmp(argv[2], "--help") == 0)) {
+            std::puts("usage: archvital [gui]\nopens the window");
+            return 0;
+        }
         for (int i = 1; i < argc; ++i) argv[i] = argv[i + 1];
         --argc;
+    }
+
+    // without a display Qt would abort and dump core, so say it plainly instead
+    const auto set = [](const char* name) { const char* v = std::getenv(name); return v && *v; };
+    if (argc == 1 && !set("DISPLAY") && !set("WAYLAND_DISPLAY") && !set("QT_QPA_PLATFORM")) {
+        std::fputs("archvital: no display found, try 'archvital help' for the command line\n", stderr);
+        return 1;
     }
 
     QApplication app(argc, argv);

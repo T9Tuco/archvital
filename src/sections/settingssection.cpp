@@ -280,7 +280,7 @@ void SettingsSection::updateSwatchStyles() {
                 .arg(color,
                      selected ? "2px" : "1px",
                      selected ? Style::textPri() : Style::border(),
-                     Style::accent()).arg(Style::terminal() ? 0 : 13));
+                     Style::textPri()).arg(Style::terminal() ? 0 : 13));
         }
     }
     syncVisibilityChecks();

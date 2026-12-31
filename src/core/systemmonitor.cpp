@@ -572,10 +572,11 @@ void SystemMonitorWorker::readDiskData() {
             d.mountPoint = mp;
             d.fsType     = p[2];
             d.totalBytes = static_cast<long long>(sv.f_blocks) * sv.f_frsize;
-            d.freeBytes  = static_cast<long long>(sv.f_bfree)  * sv.f_frsize;
-            d.usedBytes  = d.totalBytes - d.freeBytes;
+            // like df: free is what users can still write, root reserved blocks are not
+            d.freeBytes  = static_cast<long long>(sv.f_bavail) * sv.f_frsize;
+            d.usedBytes  = d.totalBytes - static_cast<long long>(sv.f_bfree) * sv.f_frsize;
             if (d.totalBytes > 0)
-                d.usagePercent = 100.0 * d.usedBytes / d.totalBytes;
+                d.usagePercent = 100.0 * d.usedBytes / std::max(1LL, d.usedBytes + d.freeBytes);
             if (d.totalBytes > 0) partitions.append(d);
         }
     }

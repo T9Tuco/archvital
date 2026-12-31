@@ -7,16 +7,11 @@
 #include <QLabel>
 #include <QProgressBar>
 #include <QFrame>
+#include "core/format.h"
 #include "core/systemmonitor.h"
 #include "ui/stylesheet.h"
 
-static QString fmtBytes(long long b) {
-    if (b < 1024LL)                return QString("%1 B").arg(b);
-    if (b < 1024LL*1024)           return QString("%1 KB").arg(b/1024);
-    if (b < 1024LL*1024*1024)      return QString("%1 MB").arg(b/1024/1024);
-    if (b < 1024LL*1024*1024*1024) return QString("%1 GB").arg(b/1024/1024/1024);
-    return QString("%1 TB").arg(b/1024/1024/1024/1024);
-}
+static QString fmtBytes(long long b) { return Format::bytes(b); }
 
 static QColor barColor(double pct) {
     if (pct >= 90) return Style::errorColor();
