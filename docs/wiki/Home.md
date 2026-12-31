@@ -17,4 +17,4 @@ archvital is a system monitor for linux: a qt6 window and a command line, in one
 | `archvital-git` | `main`, built on your machine |
 | `archvital` | the newest tagged release |
 
-the command line, connections page, per core graphs, newer task manager features and terminal style are on `main`. they are not in the 1.4.1 release.
+the command line, connections page, per core graphs, newer task manager features and terminal style arrived in 1.5.0.

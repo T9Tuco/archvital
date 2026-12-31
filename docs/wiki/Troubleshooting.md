@@ -2,7 +2,7 @@
 
 ## `archvital cpu` opens the window instead of printing
 
-your version is older than the cli. the 1.4.1 release doesn't have it. check `archvital --version` and `which -a archvital` (an old copy in `/usr/local/bin` can shadow a newer one), then use the one liner or `archvital-git`.
+your version is older than the cli. it arrived in 1.5.0. check `archvital --version` and `which -a archvital` (an old copy in `/usr/local/bin` can shadow a newer one), then use the one liner or `archvital-git`.
 
 ## the window doesn't open over ssh
 

@@ -16,9 +16,6 @@ A system monitor and task manager for Linux, built with C++20 and Qt6. One binar
 
 It reads straight from `/proc` and `/sys`, so there is no daemon, no database and no monitoring framework underneath.
 
-> [!NOTE]
-> The command line, the connections page, the terminal style and the newer task manager features are on `main`. You get them with the one liner or `archvital-git`. The tagged release 1.4.1 does not have them yet.
-
 ## Features
 
 - **Ten pages:** overview, CPU, memory, GPU, disks, network, connections, tasks, diagnostics, settings

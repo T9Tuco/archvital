@@ -30,4 +30,4 @@ shown on startup while terminal style is on. any key or click skips it.
 
 more screenshots are in the [readme](../../README.md#terminal-style).
 
-not in the 1.4.1 release yet: use `archvital-git` or the one liner.
+available since 1.5.0.
